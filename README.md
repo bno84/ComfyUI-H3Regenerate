@@ -58,6 +58,13 @@ a 1×1 grid matches upstream. Overlaps are computed twice: on a 42-token clip,
 two windows overlapping by 12 tokens cost slightly more than one window, and
 by 2 tokens about a fifth less.
 
+Tiles cannot see past their own edge. The more noise a step starts from, the
+more each tile re-invents shapes on its own: with upstream's release schedule,
+which starts at 0.909, tiled refines stretched objects across the seams and let
+a tile drift in scale. The plan therefore defaults to the shift-6 grid at
+strength 0.8 over 3 steps, which kept shapes and scale at the same cost. A
+wider tile overlap also helps, at the cost of more tokens per tile.
+
 ## Caveats
 
 - Model memory estimates still count the whole latent, so more weights may be

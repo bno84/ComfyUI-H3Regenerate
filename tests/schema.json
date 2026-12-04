@@ -82,15 +82,15 @@
         ],
         "sigma_schedule": [
           "COMBO",
-          "release 3 steps"
+          "shift-6 grid"
         ],
         "strength": [
           "FLOAT",
-          0.7
+          0.8
         ],
         "steps": [
           "INT",
-          2
+          3
         ],
         "windows": [
           "INT",
