@@ -16,6 +16,12 @@ audio keeps the full frame's w extremes, so the tokens a tile holds carry
 exactly the coordinates they have in an untiled forward. (Letting the model
 build a grid from the crop's own size would lay every tile out as a whole,
 centred frame at a coarser scale; that made tiled regions drift in scale.)
+
+Progress: the sampler's bar advances per model call, in fractions of a step on
+the sampler's own scale (step + calls done / calls per step, of steps), with
+windows x tiles calls per step. At every step's end this equals the sampler's
+own count, so the bar never runs back. Each update also lets a cancel stop
+between tiles.
 """
 
 import comfy.patcher_extension
@@ -122,9 +128,63 @@ def _crop_payload(payload, y, h, x, w, full_hw):
     return out
 
 
+def _step(transformer_options):
+    """(step index, step count) of the running sampler, or None outside a sampler."""
+    import torch
+    sigmas = transformer_options.get("sample_sigmas")
+    current = transformer_options.get("sigmas")
+    if sigmas is None or current is None or len(sigmas) < 2:
+        return None
+    matches = torch.nonzero(torch.isclose(sigmas, current.flatten()[0].to(sigmas), rtol=1e-4))
+    if not len(matches):
+        return None  # a multi-stage sampler's substep
+    return int(matches[0]), len(sigmas) - 1
+
+
+class _Progress:
+    """Per-call progress on the sampler's bar; windows come from the core context handler."""
+
+    def __init__(self, handler=None):
+        self.handler = handler
+        self.windows = {}  # total_frames -> list of index lists
+        self.last_step = None
+
+    def window(self, transformer_options):
+        """(window index, window count) of this call."""
+        window = transformer_options.get("context_window")
+        if window is None or self.handler is None:
+            return 0, 1
+        total = window.total_frames
+        if total not in self.windows:
+            try:
+                self.windows[total] = [list(w) for w in self.handler.context_schedule.func(total, self.handler, {})]
+            except Exception:
+                self.windows[total] = None
+        windows = self.windows[total]
+        if not windows or list(window.index_list) not in windows:
+            return 0, 1
+        return windows.index(list(window.index_list)), len(windows)
+
+    def report(self, transformer_options, tile, tiles):
+        import comfy.utils
+        step = _step(transformer_options)
+        if step is None:
+            step = self.last_step
+        if step is None:
+            return
+        self.last_step = step
+        index, steps = step
+        window, windows = self.window(transformer_options)
+        # on the sampler's own scale (steps), so its updates and these never run backwards
+        per_step = windows * tiles
+        done = index + (window * tiles + tile + 1) / per_step
+        comfy.utils.ProgressBar(steps).update_absolute(min(round(done, 4), steps))
+
+
 class SpatialTiler:
-    def __init__(self, spec):
+    def __init__(self, spec, context_handler=None):
         self.spec = spec
+        self.progress = _Progress(context_handler)
 
     def __call__(self, executor, x, timestep, context, transformer_options={}, **kwargs):
         import torch
@@ -132,7 +192,9 @@ class SpatialTiler:
         lat_h, lat_w = video.shape[-2:]
         tiles = tile_grid(lat_h, lat_w, self.spec)
         if len(tiles) == 1:
-            return executor(x, timestep, context, transformer_options, **kwargs)
+            out = executor(x, timestep, context, transformer_options, **kwargs)
+            self.progress.report(transformer_options, 0, 1)
+            return out
         ys = sorted({(y, h) for y, h, _, _ in tiles})
         xs = sorted({(x0, w) for _, _, x0, w in tiles})
         wy = dict(zip(ys, axis_weights(ys, lat_h)))
@@ -142,7 +204,7 @@ class SpatialTiler:
         video_sum = torch.zeros(video.shape, device=video.device, dtype=torch.float32)
         weight_sum = torch.zeros((lat_h, lat_w), device=video.device, dtype=torch.float32)
         audio_sum = torch.zeros(audio.shape, device=audio.device, dtype=torch.float32)
-        for y, h, x0, w in tiles:
+        for tile_index, (y, h, x0, w) in enumerate(tiles):
             tile_kwargs = dict(kwargs)
             tile_payload = _crop_payload(payload, y, h, x0, w, (lat_h, lat_w))
             tile_payload["layout"] = frame_layout(context.shape[1], video.shape[2], audio.shape[-1], y, h, x0, w,
@@ -157,6 +219,7 @@ class SpatialTiler:
             video_sum[..., y:y + h, x0:x0 + w].addcmul_(out[0].float(), weight)
             weight_sum[y:y + h, x0:x0 + w] += weight
             audio_sum += out[1].float()
+            self.progress.report(transformer_options, tile_index, len(tiles))
         return [(video_sum / weight_sum).to(video.dtype), (audio_sum / len(tiles)).to(audio.dtype)]
 
 
@@ -164,7 +227,9 @@ def apply_tiles(model, spec):
     """A clone of model whose H3 forwards run on the fixed tile grid; replaces earlier tile settings."""
     model = model.clone()
     model.remove_wrappers_with_key(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, WRAPPER_KEY)
-    model.add_wrapper_with_key(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, WRAPPER_KEY, SpatialTiler(spec))
+    # windows applied before the tiles let the progress bar count them; the handler never changes the plan
+    tiler = SpatialTiler(spec, model.model_options.get("context_handler"))
+    model.add_wrapper_with_key(comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL, WRAPPER_KEY, tiler)
     model.model_options[OPTIONS_KEY] = dict(spec)
     return model
 

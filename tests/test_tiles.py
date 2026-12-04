@@ -99,6 +99,47 @@ class SpatialTiler(unittest.TestCase):
             self.run_tiler(torch.randn(1, 24, 2, 8, 6), torch.randn(1, 32, 2, 3), minimax_payload=payload)
 
 
+class Progress(unittest.TestCase):
+    """The sampler's bar advances per model call: windows x tiles per step, never running back."""
+
+    def setUp(self):
+        import comfy.utils
+        self.sent = []
+        self.previous = comfy.utils.PROGRESS_BAR_HOOK
+        comfy.utils.set_progress_bar_global_hook(lambda value, total, preview, **kw: self.sent.append((value, total)))
+
+    def tearDown(self):
+        import comfy.utils
+        comfy.utils.set_progress_bar_global_hook(self.previous)
+
+    def test_counts_steps_windows_and_tiles(self):
+        from types import SimpleNamespace
+        windows = [list(range(0, 4)), list(range(2, 6))]
+        handler = SimpleNamespace(context_schedule=SimpleNamespace(func=lambda n, h, o: windows))
+        tiler = tiles.SpatialTiler(tiles.validate_spec(96, 64, 32), handler)  # 3 tiles on 8x6
+        sigmas = torch.tensor([0.9, 0.8, 0.6, 0.0])
+        video, audio = torch.randn(1, 24, 4, 8, 6), torch.randn(1, 32, 2, 3)
+        for step in range(3):
+            for window in windows:
+                options = {"sample_sigmas": sigmas, "sigmas": sigmas[step:step + 1],
+                           "context_window": SimpleNamespace(total_frames=6, index_list=window)}
+                tiler(lambda x, *a, **k: [x[0], x[1]], [video, audio], torch.zeros(1), torch.zeros(1, 5, 8), options)
+        self.assertEqual(self.sent, [(round(n / 6, 4), 3) for n in range(1, 19)])
+        self.assertEqual(self.sent[5], (1, 3))  # one step of 2 windows x 3 tiles: the sampler's own 1/3
+        values = [v for v, _ in self.sent]
+        self.assertEqual(values, sorted(values))
+
+    def test_without_windows_or_sampler(self):
+        tiler = tiles.SpatialTiler(tiles.validate_spec(96, 64, 32))
+        video, audio = torch.randn(1, 24, 4, 8, 6), torch.randn(1, 32, 2, 3)
+        tiler(lambda x, *a, **k: [x[0], x[1]], [video, audio], torch.zeros(1), torch.zeros(1, 5, 8), {})
+        self.assertEqual(self.sent, [])
+        sigmas = torch.tensor([0.9, 0.0])
+        tiler(lambda x, *a, **k: [x[0], x[1]], [video, audio], torch.zeros(1), torch.zeros(1, 5, 8),
+              {"sample_sigmas": sigmas, "sigmas": sigmas[:1]})
+        self.assertEqual(self.sent, [(round(1 / 3, 4), 1), (round(2 / 3, 4), 1), (1, 1)])
+
+
 class FramePositions(unittest.TestCase):
     """Tiles carry exactly the rope coordinates their tokens have in the full frame."""
 
