@@ -220,6 +220,47 @@ class TinyH3Model(unittest.TestCase):
         self.assertTrue(torch.isfinite(tiled[0]).all())
         self.assertFalse(torch.equal(tiled[0], plain[0]))  # tiles really ran on crops
 
+    def test_disagreement_log_leaves_the_output_unchanged(self):
+        import json
+        import os
+        import tempfile
+        import comfy.patcher_extension
+        model = self.model()
+        torch.manual_seed(1)
+        video = torch.randn(1, 24, 7, 8, 12)
+        audio = torch.randn(1, 32, 2, 12)
+        context = model.preprocess_text_embeds(torch.randn(1, 5, 16))
+        timestep = torch.full((1,), 800.0)
+        refs = [{"kind": "image", "latent_h": 4, "latent_w": 4, "latent": torch.randn(1, 24, 1, 4, 4)}]
+        payload = {"refs": refs, "cond_video_latents": [refs[0]["latent"]], "cond_audio_latents": []}
+
+        def run(diag=None):
+            os.environ.pop(tiles.DIAG_ENV, None)
+            if diag:
+                os.environ[tiles.DIAG_ENV] = diag
+            try:
+                tiler = tiles.SpatialTiler(tiles.validate_spec(128, 96, 32))
+            finally:
+                os.environ.pop(tiles.DIAG_ENV, None)
+            options = {"wrappers": {comfy.patcher_extension.WrappersMP.DIFFUSION_MODEL: {tiles.WRAPPER_KEY: [tiler]}}}
+            with torch.inference_mode():
+                return model.forward([video, audio], timestep, context, transformer_options=options,
+                                     minimax_payload=dict(payload))
+
+        out = run()
+        self.assertTrue(torch.isfinite(out[0]).all())
+        with tempfile.TemporaryDirectory() as d:
+            path = os.path.join(d, "diag.jsonl")
+            logged = run(path)
+            torch.testing.assert_close(logged[0], out[0])
+            torch.testing.assert_close(logged[1], out[1])
+            with open(path) as f:
+                records = [json.loads(line) for line in f]
+        self.assertEqual(len(records), 1)
+        self.assertAlmostEqual(records[0]["sigma"], 0.8)
+        self.assertGreater(records[0]["overlap_positions"], 0)
+        self.assertGreater(records[0]["rms"], 0)
+        self.assertGreater(records[0]["seam_rms"], 0)
 
 
 if __name__ == "__main__":
