@@ -129,6 +129,10 @@
         "short_edge": [
           "INT",
           1088
+        ],
+        "sigmas": [
+          "SIGMAS",
+          null
         ]
       }
     },

@@ -113,6 +113,9 @@ def summary(plan):
         plan["plan_sha256"][:12], plan["frames"], plan["size"][0], plan["size"][1], len(plan["windows"]),
         len(plan["tiles"]), plan["forwards_per_step"],
         ", {} total".format(plan["forwards"]) if "forwards" in plan else "")]
+    if "sigmas" in plan:
+        lines.append("  sigmas ({}): {}".format(plan.get("sigma_schedule", "?"),
+                                                 ", ".join("{:.4g}".format(v) for v in plan["sigmas"])))
     for w in plan["windows"]:
         lines.append("  window tokens {}-{} frames {}-{} audio {}-{}{}".format(
             *w["tokens"], *w["frames"], *w["audio"], "" if w["phase_aligned"] else " (not on a 5-token chunk)"))

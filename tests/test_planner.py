@@ -91,12 +91,30 @@ class MakePlan(unittest.TestCase):
                        dict(tile_overlap=96), dict(target="1080p"), dict(fuse_method="flat")):
             self.assertNotEqual(plan(**change)[4]["plan_sha256"], base, change)
 
+    def test_custom_sigmas_replace_the_schedule(self):
+        custom = torch.tensor([0.8, 0.75, 0.667, 0.0])
+        model, sigmas, _, _, report = plan(schedule="shift-6 grid", strength=0.5, steps=7, sigmas=custom)
+        self.assertEqual(sigmas.tolist(), custom.tolist())
+        self.assertEqual(report["sigma_schedule"], "custom")
+        self.assertEqual(report["steps"], 3)
+        self.assertEqual(report["forwards"], 3 * 2 * 4)
+        # schedule, strength and steps no longer matter; the sigmas do
+        self.assertEqual(plan(sigmas=custom)[4]["plan_sha256"], report["plan_sha256"])
+        self.assertNotEqual(plan(sigmas=torch.tensor([0.8, 0.7, 0.0]))[4]["plan_sha256"], report["plan_sha256"])
+        self.assertNotEqual(plan(schedule="shift-6 grid", strength=0.8, steps=3)[4]["plan_sha256"], report["plan_sha256"])
+
+    def test_custom_sigmas_are_checked(self):
+        for bad in ([0.8], [0.8, 0.5], [1.0, 0.5, 0.0], [0.8, 0.8, 0.0], [0.6, 0.7, 0.0], [0.0]):
+            with self.assertRaises(ValueError, msg=bad):
+                planner.custom_sigmas(torch.tensor(bad))
+
     def test_node_outputs_refiner_noise_from_seed_plus_one(self):
         node = planner.H3RegeneratePlan()
         out = node.plan(patcher(), draft(), 41, "2K", "release 3 steps", 0.7, 2, 2, 12, "pyramid", True, 2, 2, 128)
         self.assertEqual(out[2].seed, 42)
         self.assertEqual((out[3], out[4]), (1440, 2176))
         self.assertIn("2 window(s) x 4 tile(s)", out[6])
+        self.assertIn("sigmas (release 3 steps): 0.9094, 0.8571, 0.6667, 0", out[6])
 
 
 if __name__ == "__main__":

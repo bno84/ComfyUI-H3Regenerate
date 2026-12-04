@@ -20,6 +20,7 @@ REFINE_SHIFT = 6.0
 # Upstream's measured release setting: start 0.909375, then the shift-6 points 6/7 and 2/3.
 RELEASE_SIGMAS = [0.909375, 0.8571428571428571, 0.6666666666666666, 0.0]
 SCHEDULES = ["release 3 steps", "shift-6 grid"]
+CUSTOM_SCHEDULE = "custom"  # recorded in the plan when the sigmas input replaces the schedule
 REFINE_SEED_OFFSET = 1  # draft sampling uses the seed itself
 SEED_RANGE = 1 << 64
 
@@ -55,6 +56,20 @@ def refine_sigmas(schedule, strength, steps):
     if not 0 < strength < 1:
         raise ValueError("strength (the start sigma) must be between 0 and 1")
     return shifted_grid(strength, steps)
+
+
+def custom_sigmas(sigmas):
+    """A connected SIGMAS schedule as plain floats: strictly descending from below 1, ending at 0."""
+    values = [float(v) for v in sigmas.flatten().tolist()]
+    if len(values) < 2:
+        raise ValueError("Custom sigmas need at least one step: a start and the final 0")
+    if values[-1] != 0.0:
+        raise ValueError("Custom sigmas must end at 0, got {}".format(values[-1]))
+    if not 0 < values[0] < 1:
+        raise ValueError("Custom sigmas must start between 0 and 1 to keep part of the upscaled draft, got {}".format(values[0]))
+    if any(b >= a for a, b in zip(values, values[1:])):
+        raise ValueError("Custom sigmas must be strictly descending, got {}".format(values))
+    return values
 
 
 def window_length(latent_t, windows, overlap):
@@ -111,12 +126,16 @@ def apply_clip_windows(model, latent_t, windows, fuse_method):
 
 
 def make_plan(model, draft, seed, target, schedule, strength, steps, windows, window_overlap,
-              fuse_method, freenoise, tile_columns, tile_rows, tile_overlap, clip_windows=None, short_edge=None):
+              fuse_method, freenoise, tile_columns, tile_rows, tile_overlap, clip_windows=None, short_edge=None,
+              sigmas=None):
     import torch
     video_shape, audio_shape = h3_shapes(draft)
     _, _, latent_t, lat_h, lat_w = video_shape
     width, height = target_size(lat_w * PIXELS_PER_LATENT, lat_h * PIXELS_PER_LATENT, target, short_edge)
-    sigmas = refine_sigmas(schedule, strength, steps)
+    if sigmas is not None:
+        schedule, sigmas = CUSTOM_SCHEDULE, custom_sigmas(sigmas)
+    else:
+        sigmas = refine_sigmas(schedule, strength, steps)
     if clip_windows is not None:
         windows = len(clip_windows)
         model = apply_clip_windows(model, latent_t, clip_windows, fuse_method)
@@ -150,7 +169,7 @@ class H3RegeneratePlan:
             "target": (list(TARGETS) + [CUSTOM], {"default": "2K",
                                        "tooltip": "Short edge after upscaling: 1080p = 1088, 2K = 1440, 4K = 2176 px, or custom = short_edge. The draft's aspect is kept on the 32 px grid; crop after decode if needed."}),
             "sigma_schedule": (SCHEDULES, {"default": SCHEDULES[1],
-                                           "tooltip": "Noise levels to refine through. 'shift-6 grid' derives them from strength and steps with upstream's rule. 'release 3 steps' is upstream's measured default (0.909375, 0.857, 0.667, 0) and ignores strength and steps; with spatial tiles its high start lets tiles stretch objects and drift in scale."}),
+                                           "tooltip": "Noise levels to refine through, unless sigmas is connected. 'shift-6 grid' derives them from strength and steps with upstream's rule. 'release 3 steps' is upstream's measured default (0.909375, 0.857, 0.667, 0) and ignores strength and steps; with spatial tiles its high start lets tiles stretch objects and drift in scale."}),
             "strength": ("FLOAT", {"default": 0.8, "min": 0.05, "max": 0.99, "step": 0.005,
                                    "tooltip": "shift-6 grid only. How much noise is mixed into the upscaled draft before refining (the start sigma): lower keeps more of the draft. 0.8 over 3 steps keeps tiled refines from stretching objects while still refining detail; upstream uses 0.7 for 2 steps and 0.6 for a second 4K pass."}),
             "steps": ("INT", {"default": 3, "min": 1, "max": 8, "tooltip": "shift-6 grid only. Denoising passes."}),
@@ -168,6 +187,7 @@ class H3RegeneratePlan:
             "clip_windows": (clips.CLIP_WINDOWS, {"tooltip": "From H3 Regenerate Clip Windows: refine in the drafted clips' own windows, each with its own conditioning. Combine the clips' conditionings in the same order. Replaces windows and window_overlap; FreeNoise stays off."}),
             "short_edge": ("INT", {"default": 1088, "min": GRID, "max": 8192, "step": GRID,
                                    "tooltip": "custom target only: the short edge in pixels, a multiple of 32. Refining at the output size keeps every refined pixel."}),
+            "sigmas": ("SIGMAS", {"tooltip": "Optional custom schedule, replacing sigma_schedule, strength and steps: strictly descending from below 1 to a final 0. The plan reports and hashes it as 'custom'."}),
         }}
 
     RETURN_TYPES = ("MODEL", "SIGMAS", "NOISE", "INT", "INT", "STRING", "STRING")
@@ -179,10 +199,12 @@ class H3RegeneratePlan:
                    "temporal windows and spatial tiles, applied to the model. Fixed by its inputs; never reads free memory.")
 
     def plan(self, model, draft, seed, target, sigma_schedule, strength, steps, windows, window_overlap,
-             fuse_method, freenoise, tile_columns, tile_rows, tile_overlap, clip_windows=None, short_edge=1088):
+             fuse_method, freenoise, tile_columns, tile_rows, tile_overlap, clip_windows=None, short_edge=1088,
+             sigmas=None):
         from comfy_extras.nodes_custom_sampler import Noise_RandomNoise
         model, sigmas, width, height, plan = make_plan(model, draft, seed, target, sigma_schedule, strength, steps,
                                                        windows, window_overlap, fuse_method, freenoise,
-                                                       tile_columns, tile_rows, tile_overlap, clip_windows, short_edge)
+                                                       tile_columns, tile_rows, tile_overlap, clip_windows, short_edge,
+                                                       sigmas)
         return (model, sigmas, Noise_RandomNoise(refine_seed(seed)), width, height,
                 json.dumps(plan, indent=1, sort_keys=True), summary(plan))
