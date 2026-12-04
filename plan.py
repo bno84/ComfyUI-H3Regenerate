@@ -13,7 +13,7 @@ import json
 from .tiles import OPTIONS_KEY, PIXELS_PER_LATENT, tile_grid
 
 FRAME_PER_TOKEN = (1, 4, 4, 4, 4)
-PLAN_VERSION = 1
+PLAN_VERSION = 2  # 2: tiles keep their full-frame rope coordinates
 
 
 def pixel_starts(latent_t):

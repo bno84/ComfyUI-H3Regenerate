@@ -6,10 +6,16 @@ video predictions with linear ramps across each overlap. The grid depends only
 on the latent size and the node's settings, never on free memory.
 
 Inside the core MiniMax H3 Context Windows, every temporal window is tiled the
-same way: windows x tiles forwards per sampling step. Each tile sees the
-model's own area-normalized positions, the same references, the whole
-window's audio, and its crop of any target-aligned keyframe guide and denoise
-mask. Audio predictions are averaged over the tiles.
+same way: windows x tiles forwards per sampling step. Each tile sees the same
+references, the whole window's audio, and its crop of any target-aligned
+keyframe guide and denoise mask. Audio predictions are averaged over the tiles.
+
+Positions: H3 gives each 2x2 patch an area-normalized, centred (h, w) rope
+coordinate. Each tile gets its slice of the full frame's grid, and the target
+audio keeps the full frame's w extremes, so the tokens a tile holds carry
+exactly the coordinates they have in an untiled forward. (Letting the model
+build a grid from the crop's own size would lay every tile out as a whole,
+centred frame at a coarser scale; that made tiled regions drift in scale.)
 """
 
 import comfy.patcher_extension
@@ -70,6 +76,30 @@ def validate_spec(tile_width, tile_height, overlap):
     return {"tile_width": tile_width, "tile_height": tile_height, "overlap": overlap, "blend": "linear"}
 
 
+def frame_layout(text_len, latent_t, audio_t, y, h, x, w, full_hw, keyframes=None, refs=None):
+    """A PackedLayout for one tile whose target and keyframe rows carry their full-frame rope coordinates."""
+    from comfy.ldm.minimax.model import PackedLayout, _frame_grid
+    full_h, full_w = full_hw
+    if y % 2 or h % 2 or x % 2 or w % 2 or full_h % 2 or full_w % 2:
+        raise ValueError("Tiles need whole 2x2 patches for their full-frame coordinates")
+    full, full_w_grid = _frame_grid(full_h, full_w)
+    grid = full.reshape(full_h // 2, full_w // 2, 2)[y // 2:(y + h) // 2, x // 2:(x + w) // 2].reshape(-1, 2)
+    layout = PackedLayout(text_len, latent_t, h, w, audio_t, keyframes=keyframes, refs=refs)
+    _, tile_w_grid = _frame_grid(h, w)
+    pos = layout.position_ids.clone()
+    for start, stop, kind in layout.segments:
+        if kind in ("video", "cond"):
+            pos[start:stop, 1:] = grid.repeat((stop - start) // grid.shape[0], 1)
+        elif kind in ("audio", "cond_audio", "ref_audio"):
+            # rows pinned to the target grid's w extremes follow the full frame; video refs' own audio rows do not match
+            col = pos[start:stop, 2]
+            low, high = col == float(tile_w_grid[0]), col == float(tile_w_grid[-1])
+            col[low] = float(full_w_grid[0])
+            col[high] = float(full_w_grid[-1])
+    layout.position_ids = pos
+    return layout
+
+
 def _crop_payload(payload, y, h, x, w, full_hw):
     """The payload for one tile: no prebuilt layout, keyframe guides cropped with the target."""
     import comfy.model_base
@@ -114,7 +144,10 @@ class SpatialTiler:
         audio_sum = torch.zeros(audio.shape, device=audio.device, dtype=torch.float32)
         for y, h, x0, w in tiles:
             tile_kwargs = dict(kwargs)
-            tile_kwargs["minimax_payload"] = _crop_payload(payload, y, h, x0, w, (lat_h, lat_w))
+            tile_payload = _crop_payload(payload, y, h, x0, w, (lat_h, lat_w))
+            tile_payload["layout"] = frame_layout(context.shape[1], video.shape[2], audio.shape[-1], y, h, x0, w,
+                                                  (lat_h, lat_w), tile_payload.get("keyframes"), tile_payload.get("refs"))
+            tile_kwargs["minimax_payload"] = tile_payload
             if mask is not None:
                 tile_kwargs["denoise_mask"] = mask[..., y:y + h, x0:x0 + w]
             out = executor([video[..., y:y + h, x0:x0 + w], audio] + rest, timestep, context,

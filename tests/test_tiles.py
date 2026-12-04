@@ -55,7 +55,8 @@ class SpatialTiler(unittest.TestCase):
         return [x[0] * 2.0 + 1.0, x[1] * 3.0]
 
     def run_tiler(self, video, audio, **kwargs):
-        return tiles.SpatialTiler(self.spec)(self.executor, [video, audio], torch.zeros(1), None, {}, **kwargs)
+        return tiles.SpatialTiler(self.spec)(self.executor, [video, audio], torch.zeros(1), torch.zeros(1, 5, 8), {},
+                                             **kwargs)
 
     def test_pointwise_model_is_reproduced_exactly(self):
         video = torch.randn(1, 24, 7, 10, 14)
@@ -66,7 +67,7 @@ class SpatialTiler(unittest.TestCase):
         self.assertEqual(len(self.calls), len(tiles.tile_grid(10, 14, self.spec)))
         for shape, kwargs in self.calls:
             self.assertEqual(shape[-2:], (4, 6))
-            self.assertNotIn("layout", kwargs["minimax_payload"])
+            self.assertEqual(kwargs["minimax_payload"]["layout"].signature, (5, 7, 4, 6, 11))  # its own, for the tile
 
     def test_single_tile_passes_through_untouched(self):
         video = torch.randn(1, 24, 2, 4, 6)
@@ -79,7 +80,7 @@ class SpatialTiler(unittest.TestCase):
         video = torch.randn(1, 24, 2, 8, 6)
         guide = torch.arange(8 * 6, dtype=torch.float32).view(1, 1, 1, 8, 6).expand(1, 24, 2, 8, 6)
         mask = torch.rand(1, 1, 2, 8, 6)
-        refs = [{"kind": "image", "latent": torch.ones(1, 24, 1, 3, 3)}]
+        refs = [{"kind": "image", "latent_h": 4, "latent_w": 4, "latent": torch.ones(1, 24, 1, 4, 4)}]
         payload = {"keyframes": [{"resolved_frame_index": 0, "latent": guide}], "refs": refs}
         self.run_tiler(video, torch.randn(1, 32, 2, 3), minimax_payload=payload, denoise_mask=mask)
         self.assertEqual(len(self.calls), 3)  # rows 0-4, 2-6, 4-8
@@ -96,6 +97,49 @@ class SpatialTiler(unittest.TestCase):
         payload = {"keyframes": [{"resolved_frame_index": 0, "latent": torch.zeros(1, 24, 1, 4, 3)}]}
         with self.assertRaisesRegex(ValueError, "does not match"):
             self.run_tiler(torch.randn(1, 24, 2, 8, 6), torch.randn(1, 32, 2, 3), minimax_payload=payload)
+
+
+class FramePositions(unittest.TestCase):
+    """Tiles carry exactly the rope coordinates their tokens have in the full frame."""
+
+    def layouts(self, keyframes=None, full_keyframes=None):
+        from comfy.ldm.minimax.model import PackedLayout
+        refs = [{"kind": "image", "latent_h": 4, "latent_w": 6},
+                {"kind": "audio", "ref_audio_t": 3}]
+        full = PackedLayout(5, 3, 12, 16, 7, keyframes=full_keyframes, refs=refs)
+        tile = tiles.frame_layout(5, 3, 7, 4, 8, 6, 10, (12, 16), keyframes=keyframes, refs=refs)
+        return full, tile
+
+    def rows(self, layout, kind):
+        return [layout.position_ids[a:b] for a, b, k in layout.segments if k == kind]
+
+    def test_target_rows_are_the_full_frame_slice(self):
+        full, tile = self.layouts()
+        full_video = self.rows(full, "video")[0].reshape(3, 6, 8, 3)[:, 2:6, 3:8].reshape(-1, 3)
+        torch.testing.assert_close(self.rows(tile, "video")[0], full_video)
+        for kind in ("audio", "ref_audio", "text", "ref_img"):
+            torch.testing.assert_close(self.rows(tile, kind), self.rows(full, kind))
+        self.assertEqual(tile.signature, (5, 3, 8, 10, 7))
+
+    def test_keyframe_rows_follow_the_frame(self):
+        kf = {"resolved_frame_index": 0, "latent": torch.zeros(1, 24, 1, 12, 16), "audio_latent": torch.zeros(1, 32, 2, 2)}
+        cropped = dict(kf, latent=kf["latent"][..., 4:12, 6:16])
+        full, tile = self.layouts([cropped], [kf])
+        full_cond = self.rows(full, "cond")[0].reshape(1, 6, 8, 3)[:, 2:6, 3:8].reshape(-1, 3)
+        torch.testing.assert_close(self.rows(tile, "cond")[0], full_cond)
+        torch.testing.assert_close(self.rows(tile, "cond_audio"), self.rows(full, "cond_audio"))
+
+    def test_crop_sized_grid_differs(self):
+        # what the model would build from the crop alone: a whole, centred frame at a coarser scale
+        from comfy.ldm.minimax.model import PackedLayout
+        full, tile = self.layouts()
+        plain = PackedLayout(5, 3, 8, 10, 7, refs=[{"kind": "image", "latent_h": 4, "latent_w": 6},
+                                                   {"kind": "audio", "ref_audio_t": 3}])
+        self.assertFalse(torch.equal(self.rows(plain, "video")[0], self.rows(tile, "video")[0]))
+
+    def test_odd_tiles_are_refused(self):
+        with self.assertRaisesRegex(ValueError, "2x2"):
+            tiles.frame_layout(5, 3, 7, 3, 8, 6, 10, (12, 16))
 
 
 class TinyH3Model(unittest.TestCase):
@@ -134,6 +178,7 @@ class TinyH3Model(unittest.TestCase):
         self.assertEqual(tiled[1].shape, audio.shape)
         self.assertTrue(torch.isfinite(tiled[0]).all())
         self.assertFalse(torch.equal(tiled[0], plain[0]))  # tiles really ran on crops
+
 
 
 if __name__ == "__main__":
