@@ -187,7 +187,7 @@ class H3RegeneratePlan:
             "clip_windows": (clips.CLIP_WINDOWS, {"tooltip": "From H3 Regenerate Clip Windows: refine in the drafted clips' own windows, each with its own conditioning. Combine the clips' conditionings in the same order. Replaces windows and window_overlap; FreeNoise stays off."}),
             "short_edge": ("INT", {"default": 1088, "min": GRID, "max": 8192, "step": GRID,
                                    "tooltip": "custom target only: the short edge in pixels, a multiple of 32. Refining at the output size keeps every refined pixel."}),
-            "sigmas": ("SIGMAS", {"tooltip": "Optional custom schedule, replacing sigma_schedule, strength and steps: strictly descending from below 1 to a final 0. The plan reports and hashes it as 'custom'."}),
+            "sigmas": ("SIGMAS", {"tooltip": "Optional custom schedule, such as from H3 Regenerate Schedule. It replaces sigma_schedule, strength and steps, which are greyed out while it is connected, and sets the step count. Strictly descending from below 1 to a final 0; reported and hashed as 'custom'."}),
         }}
 
     RETURN_TYPES = ("MODEL", "SIGMAS", "NOISE", "INT", "INT", "STRING", "STRING")
