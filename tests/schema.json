@@ -167,6 +167,40 @@
       ]
     ]
   },
+  "H3RegenerateSchedule": {
+    "inputs": {
+      "required": {
+        "strength": [
+          "FLOAT",
+          0.8
+        ],
+        "steps": [
+          "INT",
+          3
+        ],
+        "shift": [
+          "FLOAT",
+          6.0
+        ],
+        "compress": [
+          "FLOAT",
+          0.0
+        ]
+      },
+      "optional": {
+        "sigmas": [
+          "SIGMAS",
+          null
+        ]
+      }
+    },
+    "outputs": [
+      [
+        "SIGMAS",
+        "sigmas"
+      ]
+    ]
+  },
   "H3RegenerateClipWindows": {
     "inputs": {
       "required": {

@@ -58,6 +58,19 @@ a 1×1 grid matches upstream. Overlaps are computed twice: on a 42-token clip,
 two windows overlapping by 12 tokens cost slightly more than one window, and
 by 2 tokens about a fifth less.
 
+For a schedule of your own, connect **H3 Regenerate Schedule** to the plan's
+`sigmas` input. Strength sets the first sigma, steps and shift the spacing on
+Open-H3's shifted grid, and compress keeps the steps in the noisier part of
+the range before the final jump to clean. Its chart shows the result, and
+**Load preset…** fills in example values. For fully custom sigmas, connect
+core **Manual Sigmas** to the schedule node's own `sigmas` input instead: the
+node greys out its inputs, checks the schedule and passes it on, and its chart
+plots it once the node has run (running just that node is enough). Sigmas
+that lie on no shifted grid, such as the release schedule, are drawn as points
+joined by straight lines, at their shift-6 positions. Muting or bypassing
+the connected source counts as disconnected, on both nodes: it sends nothing,
+so their own inputs apply again.
+
 Tiles cannot see past their own edge. The more noise a step starts from, the
 more each tile re-invents shapes on its own: with upstream's release schedule,
 which starts at 0.909, tiled refines stretched objects across the seams and let
