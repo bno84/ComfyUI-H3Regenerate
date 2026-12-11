@@ -50,6 +50,39 @@ into the plan, and combine the clips' conditionings in the same order. Give
 each clip Ref2VA conditioning at the refine size, with `ref_image_size` max,
 so the refiner sees the references' fine detail.
 
+## Draft and target sizes
+
+H3 reads video in 32 × 32 px blocks. A side that is not a multiple of 32 px
+is padded inside the model, and a guide image encoded at that size fails.
+**H3 Regenerate Sizes** picks a draft and target size from a reference image:
+
+- Both sizes are multiples of 32 px and have exactly the same aspect ratio, so
+  the target is exactly the draft times the factor.
+- `mode` (`draft → target` or `target → draft`) sets whether `short_edge` is
+  the draft's or the target's. The other follows from `target_factor` (1.5,
+  2.0, 2.25 or 2.5).
+- `short_edge` is kept. A value off the 32 px grid goes to one of its two
+  neighbours on it.
+- The factor gives way first. It is just an output, while a crop or upscale
+  means redoing the reference, so the node weighs a crop four times and an
+  upscale eight times as much as the same relative change in factor. For
+  example, a 1440 px target of a 1440 × 2112 reference at factor 2 gets an
+  864 × 1248 draft (factor 1.667) and a 1.5% crop.
+- The reference is never padded. The node warns when it needs a crop, giving
+  the crop size, or when the target is larger than the reference.
+- Hints show the alternatives: the best size with a closer factor and what it
+  would crop or upscale, and a nearby `short_edge` that does much better.
+- `fixed_factor` keeps `target_factor` exact instead. `short_edge` then moves
+  to the nearest value that allows it, and the free factor's best size is only
+  a hint. Simple ratios avoid the upscaler sampling at offsets between latent
+  cells: 2.0 repeats its sampling pattern every 2 output cells, 23/11 every 23.
+
+It outputs the draft size, the actual factor and the target size. Its panel
+shows them, with the notes and warnings, and updates as you change the inputs.
+It reads the reference size from the node that sends it: a preview image, or
+the file a Load Image names. Otherwise, for example inside a subgraph, it uses
+the size from the node's last run.
+
 ## Windows and tiles
 
 Each step runs every temporal window and spatial tile through the model and

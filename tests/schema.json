@@ -201,6 +201,55 @@
       ]
     ]
   },
+  "H3RegenerateSizes": {
+    "inputs": {
+      "required": {
+        "reference": [
+          "IMAGE",
+          null
+        ],
+        "mode": [
+          "COMBO",
+          "draft \u2192 target"
+        ],
+        "short_edge": [
+          "INT",
+          704
+        ],
+        "target_factor": [
+          "COMBO",
+          "2.0"
+        ],
+        "fixed_factor": [
+          "BOOLEAN",
+          false
+        ]
+      },
+      "optional": {}
+    },
+    "outputs": [
+      [
+        "INT",
+        "draft_width"
+      ],
+      [
+        "INT",
+        "draft_height"
+      ],
+      [
+        "FLOAT",
+        "factor"
+      ],
+      [
+        "INT",
+        "target_width"
+      ],
+      [
+        "INT",
+        "target_height"
+      ]
+    ]
+  },
   "H3RegenerateClipWindows": {
     "inputs": {
       "required": {
