@@ -305,6 +305,27 @@
       ]
     ]
   },
+  "H3RegenerateFinalStepCorrection": {
+    "inputs": {
+      "required": {
+        "sampler": [
+          "SAMPLER",
+          null
+        ],
+        "strength": [
+          "FLOAT",
+          0.5
+        ]
+      },
+      "optional": {}
+    },
+    "outputs": [
+      [
+        "SAMPLER",
+        "sampler"
+      ]
+    ]
+  },
   "H3RegeneratePlanReport": {
     "inputs": {
       "required": {

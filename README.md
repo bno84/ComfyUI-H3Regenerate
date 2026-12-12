@@ -117,6 +117,29 @@ a tile drift in scale. The plan therefore defaults to the shift-6 grid at
 strength 0.8 over 3 steps, which kept shapes and scale at the same cost. A
 wider tile overlap also helps, at the cost of more tokens per tile.
 
+## Final step correction (experimental)
+
+Core samplers end a schedule at 0 on the model's last clean guess. With 2 to 4
+refine steps multistep corrections barely apply: on 2 steps DPM++ 2M and the
+like are Euler, on 3 only their middle step is corrected.
+**H3 Regenerate Final Step Correction** wraps a sampler (put it between
+**KSamplerSelect** or a sampler node and **SamplerCustomAdvanced**) and moves
+the result towards the clean guess extrapolated to sigma 0 through the last
+two steps' guesses: `D_n + c · (D_n − D_n−1)`, with
+`c = σ_n / (σ_n−1 − σ_n)`. Strength 0 is the sampler unchanged; 1 is that
+extrapolation, the exact last step of the flow ODE when the guess changes
+linearly with sigma. The push per strength depends on the schedule: `c` is 2 on
+0.8, 0.667, 0.444, 0, so start around 0.25 to 0.5.
+
+It sharpens like an unsharp mask between the last two guesses, without model
+calls, and works with any windows and tiles. It can also sharpen tile seams
+and noise, since no step follows it. With ancestral or SDE samplers the
+difference also holds the effect of their added noise. Masked latent, such as
+the draft's audio, is left exactly as the sampler returns it. A single step, or
+sigmas that do not end at 0, leave the sampler unchanged. `cfgpp_ud10_ab`
+already ends this way, so it has next to no effect there; `uni_pc`, `dpm_fast`
+and `dpm_adaptive` are refused.
+
 ## Caveats
 
 - Model memory estimates still count the whole latent, so more weights may be

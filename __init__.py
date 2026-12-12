@@ -2,6 +2,7 @@
 
 from .av_latent import H3LoadAVLatent, H3SaveAVLatent
 from .clips import H3RegenerateClipWindows
+from .final_step import H3RegenerateFinalStepCorrection
 from .lora import H3RegenerateLoraLoader
 from .order import H3WaitForSavedVideo
 from .plan import H3RegeneratePlanReport
@@ -20,6 +21,7 @@ NODE_CLASS_MAPPINGS = {
     "H3RegenerateSizes": H3RegenerateSizes,
     "H3RegenerateClipWindows": H3RegenerateClipWindows,
     "H3RegenerateSpatialTiles": H3RegenerateSpatialTiles,
+    "H3RegenerateFinalStepCorrection": H3RegenerateFinalStepCorrection,
     "H3RegeneratePlanReport": H3RegeneratePlanReport,
     "H3SaveAVLatent": H3SaveAVLatent,
     "H3LoadAVLatent": H3LoadAVLatent,
@@ -33,6 +35,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "H3RegenerateSizes": "H3 Regenerate Sizes",
     "H3RegenerateClipWindows": "H3 Regenerate Clip Windows",
     "H3RegenerateSpatialTiles": "H3 Regenerate Spatial Tiles",
+    "H3RegenerateFinalStepCorrection": "H3 Regenerate Final Step Correction",
     "H3RegeneratePlanReport": "H3 Regenerate Plan Report",
     "H3SaveAVLatent": "H3 Save AV Latent",
     "H3LoadAVLatent": "H3 Load AV Latent",
