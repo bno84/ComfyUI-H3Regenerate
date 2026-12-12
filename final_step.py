@@ -89,8 +89,11 @@ class _History:
         return (s_prev, d_prev), (s_last, d_last)
 
 
-def wrap_sampler(sampler, strength):
-    """A copy of a core KSAMPLER whose result is corrected on a final step to sigma 0."""
+def _wrap(sampler, finish):
+    """A copy of a core KSAMPLER whose result goes through finish(model, out, pair, extra_args).
+
+    pair holds the last two steps' guesses when the schedule ends at 0 after two or more steps, else None.
+    """
     if not isinstance(sampler, comfy.samplers.KSAMPLER):
         raise ValueError("Final step correction needs a core k-diffusion sampler (KSAMPLER), got {}".format(
             type(sampler).__name__))
@@ -109,19 +112,131 @@ def wrap_sampler(sampler, strength):
                 callback(info)
 
         out = inner(model, x, sigmas, extra_args=extra_args, callback=record, disable=disable, **kwargs)
-        pair = history.final_pair() if strength and len(sigmas) > 1 and float(sigmas[-1]) == 0 else None
-        if pair is None:
-            return out
-        (s_prev, _), (s_last, _) = pair
-        c = zero_coefficient(s_prev, s_last)
-        logging.info("H3 final step correction: sigma %.4f -> %.4f -> 0, c %.3f, strength %.3f, push %.3f x "
-                     "(D_n - D_n-1)", s_prev, s_last, c, strength, strength * c)
-        return correct(out, *pair, strength, (extra_args or {}).get("denoise_mask"))
+        pair = history.final_pair() if len(sigmas) > 1 and float(sigmas[-1]) == 0 else None
+        return finish(model, out, pair, extra_args or {})
 
     sampler_function.__name__ = name
     wrapped = copy.copy(sampler)
     wrapped.sampler_function = sampler_function
     return wrapped
+
+
+def describe(s_prev, s_last, strength=None):
+    c = zero_coefficient(s_prev, s_last)
+    text = "sigma {:.4f} -> {:.4f} -> 0, c {:.3f}".format(s_prev, s_last, c)
+    if strength is not None:
+        text += ", strength {:.3f}, push {:.3f} x (D_n - D_n-1)".format(strength, strength * c)
+    return text
+
+
+def wrap_sampler(sampler, strength):
+    """A copy of a core KSAMPLER whose result is corrected on a final step to sigma 0."""
+    def finish(model, out, pair, extra_args):
+        if pair is None or not strength:
+            return out
+        logging.info("H3 final step correction: %s", describe(pair[0][0], pair[1][0], strength))
+        return correct(out, *pair, strength, extra_args.get("denoise_mask"))
+    return _wrap(sampler, finish)
+
+
+# Captured guesses: the sampler's result, its last two guesses and the denoise mask, per latent stream, in the
+# latent's output space, so applying them later gives what the correcting sampler would have.
+GUESSES_SUFFIX = ".final-step.safetensors"
+GUESSES_FORMAT = "h3regenerate.final_step.v1"
+CAPTURE_PREFIX = "latents/h3/final-step"
+
+
+def _streams(model, packed, latent=True):
+    """A sampler-space tensor as a list of latent streams (video, audio for an AV latent).
+
+    Latents go to the output space; a mask is only split.
+    """
+    import comfy.utils
+    base = model.inner_model.inner_model  # KSamplerX0Inpaint -> guider -> BaseModel
+    shapes = getattr(base, "latent_shapes", None)
+    tensors = comfy.utils.unpack_latents(packed, shapes) if shapes and len(shapes) > 1 else [packed]
+    return [base.process_latent_out(t.to(torch.float32)) if latent else t for t in tensors]
+
+
+def save_guesses(path, result, prev, last, s_prev, s_last, mask=None, extra_metadata=None):
+    """Writes lists of per-stream tensors with a manifest of their hashes."""
+    import json
+    import safetensors.torch
+    from .av_latent import tensor_sha256
+    tensors = {}
+    for name, streams in (("result", result), ("prev", prev), ("last", last), ("mask", mask)):
+        for i, t in enumerate(streams or []):
+            # copies: the result can be the very tensor of the last guess, and safetensors refuses shared memory
+            tensors["{}.{}".format(name, i)] = t.detach().to("cpu", torch.float32, copy=True).contiguous()
+    manifest = {"format": GUESSES_FORMAT, "streams": len(result), "s_prev": s_prev, "s_last": s_last,
+                "sha256": {k: tensor_sha256(t) for k, t in sorted(tensors.items())}}
+    metadata = {"h3regenerate_manifest": json.dumps(manifest, sort_keys=True)}
+    metadata.update(extra_metadata or {})
+    safetensors.torch.save_file(tensors, path, metadata=metadata)
+    return manifest
+
+
+def load_guesses(path):
+    import json
+    import os
+    import safetensors
+    from .av_latent import tensor_sha256
+    with safetensors.safe_open(path, framework="pt", device="cpu") as fh:
+        manifest = json.loads((fh.metadata() or {}).get("h3regenerate_manifest", "null"))
+        tensors = {k: fh.get_tensor(k) for k in fh.keys()}
+    if not manifest or manifest.get("format") != GUESSES_FORMAT:
+        raise ValueError("{} has no {} manifest".format(os.path.basename(path), GUESSES_FORMAT))
+    if manifest["sha256"] != {k: tensor_sha256(t) for k, t in sorted(tensors.items())}:
+        raise ValueError("{} does not match its manifest: the file is damaged or was edited".format(
+            os.path.basename(path)))
+    n = manifest["streams"]
+    get = lambda name: [tensors["{}.{}".format(name, i)] for i in range(n)] if "{}.0".format(name) in tensors else None
+    return {"result": get("result"), "prev": get("prev"), "last": get("last"), "mask": get("mask"),
+            "s_prev": manifest["s_prev"], "s_last": manifest["s_last"]}
+
+
+def apply_guesses(data, strength):
+    """The captured result corrected at strength, as a LATENT: nested for an AV latent."""
+    import comfy.nested_tensor
+    streams = data["result"]
+    if strength:
+        masks = data["mask"] or [None] * len(streams)
+        streams = [correct(x, (data["s_prev"], p), (data["s_last"], l), strength, m)
+                   for x, p, l, m in zip(streams, data["prev"], data["last"], masks)]
+    return {"samples": comfy.nested_tensor.NestedTensor(streams) if len(streams) > 1 else streams[0]}
+
+
+def capture_sampler(sampler, filename_prefix):
+    """A copy of a core KSAMPLER that saves its result and last two guesses; its output is unchanged."""
+    def finish(model, out, pair, extra_args):
+        import os
+        import folder_paths
+        if pair is None:
+            raise ValueError("Final step capture needs a schedule of two or more steps that ends at sigma 0")
+        (s_prev, d_prev), (s_last, d_last) = pair
+        mask = extra_args.get("denoise_mask")
+        if mask is not None:
+            mask = mask.expand(out.shape) if mask.shape != out.shape else mask
+        folder, filename, counter, subfolder, _ = folder_paths.get_save_image_path(
+            filename_prefix, folder_paths.get_output_directory())
+        name = "{}_{:05}_{}".format(filename, counter, GUESSES_SUFFIX)
+        save_guesses(os.path.join(folder, name), _streams(model, out), _streams(model, d_prev),
+                     _streams(model, d_last), s_prev, s_last, None if mask is None else _streams(model, mask, latent=False))
+        logging.info("H3 final step capture: %s, saved %s", describe(s_prev, s_last),
+                     os.path.join(subfolder, name))
+        return out
+    return _wrap(sampler, finish)
+
+
+def guesses_files():
+    from .av_latent import checkpoint_files
+    return checkpoint_files(GUESSES_SUFFIX)
+
+
+STRENGTH_TOOLTIP = ("0 is the sampler unchanged. 1 ends on the clean guess extrapolated to sigma 0 through the last "
+                    "two steps' guesses. The push is strength x sigma_n / (sigma_n-1 - sigma_n) times their "
+                    "difference: 3 on 0.8, 0.6, 0 and 2.33 on 0.8, 0.686, 0.48, 0. On H3 refines 0.25 sharpened "
+                    "cleanly; from 0.5 texture turned etched and blocky. Negative values soften.")
 
 
 class H3RegenerateFinalStepCorrection:
@@ -130,11 +245,7 @@ class H3RegenerateFinalStepCorrection:
         return {"required": {
             "sampler": ("SAMPLER",),
             "strength": ("FLOAT", {"default": 0.25, "min": -1.0, "max": 3.0, "step": 0.05,
-                                   "tooltip": "0 is the sampler unchanged. 1 ends on the clean guess extrapolated to "
-                                              "sigma 0 through the last two steps' guesses. The push is strength x "
-                                              "sigma_n / (sigma_n-1 - sigma_n) times their difference; on "
-                                              "0.8, 0.686, 0.48, 0 that factor is 2.33. On H3 refines, 0.25 sharpened cleanly; from 0.5 "
-                                              "texture turned etched and blocky. Negative values soften."}),
+                                   "tooltip": STRENGTH_TOOLTIP}),
         }}
 
     RETURN_TYPES = ("SAMPLER",)
@@ -149,3 +260,62 @@ class H3RegenerateFinalStepCorrection:
 
     def wrap(self, sampler, strength):
         return (wrap_sampler(sampler, strength),)
+
+
+class H3RegenerateFinalStepCapture:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "sampler": ("SAMPLER",),
+            "filename_prefix": ("STRING", {"default": CAPTURE_PREFIX,
+                                           "tooltip": "Saved under output/. Keep it under latents/ for H3 Regenerate "
+                                                      "Final Step Apply to list it."}),
+        }}
+
+    RETURN_TYPES = ("SAMPLER",)
+    RETURN_NAMES = ("sampler",)
+    FUNCTION = "wrap"
+    CATEGORY = "sampling/H3 Regenerate"
+    EXPERIMENTAL = True
+    DESCRIPTION = ("Leaves the sampler's output unchanged and saves what the final step correction needs: the result "
+                   "and the last two steps' clean guesses. Pick the file in H3 Regenerate Final Step Apply to try "
+                   "strengths without sampling again. Each file holds three latents.")
+
+    def wrap(self, sampler, filename_prefix):
+        return (capture_sampler(sampler, filename_prefix),)
+
+
+class H3RegenerateFinalStepApply:
+    @classmethod
+    def INPUT_TYPES(cls):
+        return {"required": {
+            "guesses": (guesses_files(), {"tooltip": "A capture from H3 Regenerate Final Step Capture."}),
+            "strength": ("FLOAT", {"default": 0.25, "min": -1.0, "max": 3.0, "step": 0.05,
+                                   "tooltip": STRENGTH_TOOLTIP}),
+        }}
+
+    RETURN_TYPES = ("LATENT", "STRING")
+    RETURN_NAMES = ("samples", "info")
+    FUNCTION = "apply"
+    CATEGORY = "latent/H3 Regenerate"
+    EXPERIMENTAL = True
+    DESCRIPTION = ("The captured sampler result with the final step correction at this strength: the same latent "
+                   "the correcting sampler would have returned. Connect it where the sampler's output went.")
+
+    def apply(self, guesses, strength):
+        import folder_paths
+        data = load_guesses(folder_paths.get_annotated_filepath(guesses))
+        return (apply_guesses(data, strength), describe(data["s_prev"], data["s_last"], strength))
+
+    @classmethod
+    def IS_CHANGED(cls, guesses, strength):
+        import folder_paths
+        from .av_latent import file_sha256
+        return file_sha256(folder_paths.get_annotated_filepath(guesses))
+
+    @classmethod
+    def VALIDATE_INPUTS(cls, guesses):
+        import folder_paths
+        if not folder_paths.exists_annotated_filepath(guesses):
+            return "Invalid final step capture: {}".format(guesses)
+        return True

@@ -142,6 +142,13 @@ sigmas that do not end at 0, leave the sampler unchanged. `cfgpp_ud10_ab`
 already ends this way, so it has next to no effect there; `uni_pc`, `dpm_fast`
 and `dpm_adaptive` are refused.
 
+To try strengths without sampling again, put **H3 Regenerate Final Step
+Capture** in the sampler's place instead. It leaves the output unchanged and
+saves the result and the last two guesses under `output/latents/` (three
+latents per file). **H3 Regenerate Final Step Apply** then picks that file and
+a strength, and outputs exactly the latent the correcting sampler would have
+returned, to decode as usual. A new strength costs only the decode.
+
 ## Caveats
 
 - Model memory estimates still count the whole latent, so more weights may be

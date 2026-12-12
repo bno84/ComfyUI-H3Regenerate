@@ -326,6 +326,52 @@
       ]
     ]
   },
+  "H3RegenerateFinalStepCapture": {
+    "inputs": {
+      "required": {
+        "sampler": [
+          "SAMPLER",
+          null
+        ],
+        "filename_prefix": [
+          "STRING",
+          "latents/h3/final-step"
+        ]
+      },
+      "optional": {}
+    },
+    "outputs": [
+      [
+        "SAMPLER",
+        "sampler"
+      ]
+    ]
+  },
+  "H3RegenerateFinalStepApply": {
+    "inputs": {
+      "required": {
+        "guesses": [
+          "COMBO",
+          null
+        ],
+        "strength": [
+          "FLOAT",
+          0.25
+        ]
+      },
+      "optional": {}
+    },
+    "outputs": [
+      [
+        "LATENT",
+        "samples"
+      ],
+      [
+        "STRING",
+        "info"
+      ]
+    ]
+  },
   "H3RegeneratePlanReport": {
     "inputs": {
       "required": {

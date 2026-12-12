@@ -190,5 +190,80 @@ class MaskedAV(unittest.TestCase):
             self.assertGreater(float((out[0][..., 1:] - base[0][..., 1:]).abs().max()), 1e-3, name)
 
 
+class CaptureAndApply(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        import folder_paths
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.output = folder_paths.get_output_directory()
+        folder_paths.set_output_directory(self.tmp.name)
+        self.addCleanup(folder_paths.set_output_directory, self.output)
+
+    def capture(self, model, name, sigmas, latent):
+        sampler = final_step.H3RegenerateFinalStepCapture().wrap(comfy.samplers.sampler_object(name), "latents/fs")[0]
+        before = set(final_step.guesses_files())
+        out = run(model, sampler, sigmas, latent)
+        (new,) = set(final_step.guesses_files()) - before
+        return out, new
+
+    def apply(self, guesses, strength):
+        samples, info = final_step.H3RegenerateFinalStepApply().apply(guesses, strength)
+        return samples["samples"], info
+
+    def test_apply_matches_the_correcting_sampler(self):
+        model = ToyFlow(16)
+        latent = {"samples": torch.randn(1, 16, 3, 4, 5, generator=torch.Generator().manual_seed(3))}
+        for name, sigmas in (("dpmpp_2m_sde", REFINE), ("euler", [0.8, 0.6, 0.0]), ("heun", REFINE)):
+            base = run(model, comfy.samplers.sampler_object(name), sigmas, latent)
+            out, guesses = self.capture(model, name, sigmas, latent)
+            self.assertTrue(torch.equal(out, base), name)  # capturing changes nothing
+            self.assertTrue(guesses.endswith(final_step.GUESSES_SUFFIX + " [output]"), guesses)
+            for strength in (0.0, 0.25, 1.0, -0.5):
+                expected = run(model, corrected(comfy.samplers.sampler_object(name), strength), sigmas, latent)
+                got, info = self.apply(guesses, strength)
+                self.assertTrue(torch.equal(got, expected), (name, strength))
+            if sigmas[1] == 0.6:
+                self.assertIn("c 3.000, strength 0.500, push 1.500", self.apply(guesses, 0.5)[1])
+
+    def test_apply_matches_on_a_masked_av_latent(self):
+        model = ToyFlow(4)
+        g = torch.Generator().manual_seed(5)
+        video, audio = torch.randn(1, 4, 2, 3, 4, generator=g), torch.randn(1, 2, 6, generator=g)
+        video_mask = torch.ones(1, 1, 2, 3, 4)
+        video_mask[..., :1] = 0
+        latent = {"samples": comfy.nested_tensor.NestedTensor([video, audio]),
+                  "noise_mask": comfy.nested_tensor.NestedTensor([video_mask, torch.zeros(1, 1, 6)])}
+        _, guesses = self.capture(model, "dpmpp_2m_sde", REFINE, latent)
+        for strength in (0.25, 1.5):
+            expected = run(model, corrected(comfy.samplers.sampler_object("dpmpp_2m_sde"), strength), REFINE,
+                           latent).unbind()
+            got, _ = self.apply(guesses, strength)
+            self.assertTrue(got.is_nested)
+            for a, b in zip(got.unbind(), expected):
+                self.assertTrue(torch.equal(a, b), strength)
+
+    def test_capture_needs_a_final_pair(self):
+        model = ToyFlow(16)
+        latent = {"samples": torch.randn(1, 16, 3, 4, 5)}
+        for sigmas in ([0.8, 0.0], [0.8, 0.6, 0.4]):
+            with self.assertRaises(ValueError, msg=sigmas):
+                self.capture(model, "euler", sigmas, latent)
+
+    def test_damaged_capture_is_refused(self):
+        import folder_paths
+        import safetensors.torch
+        model = ToyFlow(16)
+        _, guesses = self.capture(model, "euler", [0.8, 0.6, 0.0], {"samples": torch.randn(1, 16, 3, 4, 5)})
+        path = folder_paths.get_annotated_filepath(guesses)
+        tensors = safetensors.torch.load_file(path)
+        with safetensors.safe_open(path, framework="pt") as fh:
+            metadata = fh.metadata()
+        tensors["last.0"] = tensors["last.0"] + 1
+        safetensors.torch.save_file(tensors, path, metadata=metadata)
+        with self.assertRaises(ValueError):
+            self.apply(guesses, 0.25)
+
+
 if __name__ == "__main__":
     unittest.main()

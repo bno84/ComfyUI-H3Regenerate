@@ -64,8 +64,8 @@ def load_av_latent(path):
     return {"samples": comfy.nested_tensor.NestedTensor((video, audio))}, actual
 
 
-def checkpoint_files():
-    """Annotated names of AV latent checkpoints in input/ and output/latents/."""
+def checkpoint_files(suffix=SUFFIX):
+    """Annotated names of AV latent checkpoints (or other files ending in suffix) in input/ and output/latents/."""
     import folder_paths
     names = []
     for base, tag in ((folder_paths.get_input_directory(), "[input]"),
@@ -75,7 +75,7 @@ def checkpoint_files():
         root = base if tag == "[input]" else folder_paths.get_output_directory()
         for dirpath, _, files in os.walk(base):
             for f in files:
-                if f.endswith(SUFFIX):
+                if f.endswith(suffix):
                     names.append("{} {}".format(os.path.relpath(os.path.join(dirpath, f), root).replace(os.sep, "/"), tag))
     return sorted(names)
 
