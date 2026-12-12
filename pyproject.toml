@@ -1,7 +1,7 @@
 [project]
 name = "comfyui-h3regenerate"
 description = "Open-H3-Regenerate-2K refinement for MiniMax H3 with fixed, inspectable sampling plans: 2D learned latent upscale, strict refiner LoRA, spatial tiles, plan report and lossless AV latent checkpoints."
-version = "0.1.0"
+version = "0.2.0"
 license = "MIT"
 requires-python = ">=3.10"
 dependencies = []
