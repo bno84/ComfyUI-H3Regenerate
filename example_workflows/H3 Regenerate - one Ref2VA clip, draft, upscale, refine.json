@@ -1,8 +1,8 @@
 {
- "id": "4f7dcac2-3808-5149-a45a-b555e4e2e02a",
+ "id": "e8077ea7-76a7-4269-9579-dbaa89afa979",
  "revision": 0,
- "last_node_id": 83,
- "last_link_id": 219,
+ "last_node_id": 84,
+ "last_link_id": 221,
  "nodes": [
   {
    "id": 1,
@@ -97,7 +97,7 @@
     991.3333333333334
    ],
    "flags": {},
-   "order": 18,
+   "order": 19,
    "mode": 0,
    "inputs": [
     {
@@ -175,7 +175,7 @@
     490
    ],
    "flags": {},
-   "order": 17,
+   "order": 18,
    "mode": 0,
    "inputs": [
     {
@@ -304,7 +304,7 @@
     300
    ],
    "flags": {},
-   "order": 20,
+   "order": 21,
    "mode": 0,
    "inputs": [
     {
@@ -340,7 +340,7 @@
     991.3333333333334
    ],
    "flags": {},
-   "order": 27,
+   "order": 28,
    "mode": 0,
    "inputs": [
     {
@@ -552,7 +552,7 @@
     760
    ],
    "flags": {},
-   "order": 14,
+   "order": 15,
    "mode": 0,
    "inputs": [
     {
@@ -791,7 +791,7 @@
     420
    ],
    "flags": {},
-   "order": 16,
+   "order": 17,
    "mode": 0,
    "inputs": [
     {
@@ -943,7 +943,7 @@
     300
    ],
    "flags": {},
-   "order": 22,
+   "order": 23,
    "mode": 0,
    "inputs": [
     {
@@ -1018,7 +1018,7 @@
     520
    ],
    "flags": {},
-   "order": 26,
+   "order": 27,
    "mode": 0,
    "inputs": [
     {
@@ -1286,7 +1286,7 @@
     380
    ],
    "flags": {},
-   "order": 19,
+   "order": 20,
    "mode": 0,
    "inputs": [
     {
@@ -1504,7 +1504,7 @@
     420
    ],
    "flags": {},
-   "order": 23,
+   "order": 24,
    "mode": 0,
    "inputs": [
     {
@@ -1655,7 +1655,7 @@
     991.3333333333334
    ],
    "flags": {},
-   "order": 24,
+   "order": 25,
    "mode": 0,
    "inputs": [
     {
@@ -1733,7 +1733,7 @@
     46
    ],
    "flags": {},
-   "order": 21,
+   "order": 22,
    "mode": 0,
    "inputs": [
     {
@@ -1768,15 +1768,15 @@
    "id": 57,
    "type": "H3WaitForSavedVideo",
    "pos": [
-    2631.154446556523,
-    -300.93509669271134
+    2626.5109296969194,
+    -418.18389739769907
    ],
    "size": [
     204.13333740234376,
     46
    ],
    "flags": {},
-   "order": 25,
+   "order": 26,
    "mode": 0,
    "inputs": [
     {
@@ -1819,7 +1819,7 @@
     132
    ],
    "flags": {},
-   "order": 13,
+   "order": 14,
    "mode": 0,
    "inputs": [
     {
@@ -1890,9 +1890,9 @@
     "ver": "0.1.0"
    },
    "widgets_values": [
-    0.8,
-    3,
-    4,
+    0.7,
+    2,
+    6,
     0
    ]
   },
@@ -1908,7 +1908,7 @@
     433.5260189896278
    ],
    "flags": {},
-   "order": 12,
+   "order": 13,
    "mode": 0,
    "inputs": [
     {
@@ -1976,7 +1976,7 @@
     148
    ],
    "flags": {},
-   "order": 15,
+   "order": 16,
    "mode": 0,
    "inputs": [
     {
@@ -2030,8 +2030,8 @@
    "id": 76,
    "type": "SamplerDPMPP_2M_SDE",
    "pos": [
-    2100,
-    -300
+    2629.360921994796,
+    -199.00350830362495
    ],
    "size": [
     440,
@@ -2046,7 +2046,7 @@
      "name": "SAMPLER",
      "type": "SAMPLER",
      "links": [
-      218
+      220
      ]
     }
    ],
@@ -2057,7 +2057,7 @@
    },
    "widgets_values": [
     "heun",
-    1,
+    1.5,
     1,
     "cpu"
    ]
@@ -2066,21 +2066,21 @@
    "id": 83,
    "type": "H3RegenerateFinalStepCorrection",
    "pos": [
-    2620,
-    -128
+    3129.3189659623267,
+    -1.0420276794780696
    ],
    "size": [
-    460,
+    420.5301066933707,
     82
    ],
    "flags": {},
-   "order": 9,
+   "order": 10,
    "mode": 0,
    "inputs": [
     {
      "name": "sampler",
      "type": "SAMPLER",
-     "link": 218
+     "link": 221
     }
    ],
    "outputs": [
@@ -2092,13 +2092,51 @@
      ]
     }
    ],
-   "title": "Final-step strength",
+   "title": "Final step correction",
    "properties": {
     "Node name for S&R": "H3RegenerateFinalStepCorrection",
     "cnr_id": "comfyui-h3regenerate"
    },
    "widgets_values": [
     0.75
+   ]
+  },
+  {
+   "id": 84,
+   "type": "H3RegenerateFinalStepCapture",
+   "pos": [
+    3132.74315940242,
+    -198.4918478062051
+   ],
+   "size": [
+    413.29895822879314,
+    121.32068444913807
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "sampler",
+     "type": "SAMPLER",
+     "link": 220
+    }
+   ],
+   "outputs": [
+    {
+     "name": "sampler",
+     "type": "SAMPLER",
+     "links": [
+      221
+     ]
+    }
+   ],
+   "properties": {
+    "Node name for S&R": "H3RegenerateFinalStepCapture",
+    "cnr_id": "comfyui-h3regenerate"
+   },
+   "widgets_values": [
+    "latents/h3/final-step"
    ]
   }
  ],
@@ -2520,14 +2558,6 @@
    "SIGMAS"
   ],
   [
-   218,
-   76,
-   0,
-   83,
-   0,
-   "SAMPLER"
-  ],
-  [
    212,
    72,
    3,
@@ -2550,6 +2580,22 @@
    44,
    8,
    "SAMPLER"
+  ],
+  [
+   220,
+   76,
+   0,
+   84,
+   0,
+   "SAMPLER"
+  ],
+  [
+   221,
+   84,
+   0,
+   83,
+   0,
+   "SAMPLER"
   ]
  ],
  "groups": [],
@@ -2560,8 +2606,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 83,
-     "lastLinkId": 219,
+     "lastNodeId": 84,
+     "lastLinkId": 221,
      "lastRerouteId": 0
     },
     "revision": 0,
@@ -3055,8 +3101,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 83,
-     "lastLinkId": 219,
+     "lastNodeId": 84,
+     "lastLinkId": 221,
      "lastRerouteId": 0
     },
     "revision": 0,
@@ -4468,8 +4514,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 83,
-     "lastLinkId": 219,
+     "lastNodeId": 84,
+     "lastLinkId": 221,
      "lastRerouteId": 0
     },
     "revision": 0,
@@ -5132,8 +5178,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 83,
-     "lastLinkId": 219,
+     "lastNodeId": 84,
+     "lastLinkId": 221,
      "lastRerouteId": 0
     },
     "revision": 0,
@@ -5651,8 +5697,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 83,
-     "lastLinkId": 219,
+     "lastNodeId": 84,
+     "lastLinkId": 221,
      "lastRerouteId": 0
     },
     "revision": 0,
@@ -6806,8 +6852,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 83,
-     "lastLinkId": 219,
+     "lastNodeId": 84,
+     "lastLinkId": 221,
      "lastRerouteId": 0
     },
     "revision": 0,

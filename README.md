@@ -28,11 +28,18 @@ change.
 
 ## Template: Ref2VA draft, upscale, refine
 
-Open **H3 Regenerate - Ref2VA draft, upscale, refine** under
+Open **H3 Regenerate - one Ref2VA clip, draft, upscale, refine** under
 **ComfyUI-H3Regenerate** in the template browser. Replace the reference image
 and prompt, then run. It drafts with the Turbo model, upscales the latent,
-refines it with the strict LoRA, and puts the draft's audio back unchanged. **Final-step strength** above the
-refine stage defaults to 0.75. Set it to 0 to disable the correction.
+refines it with the strict LoRA, and puts the draft's audio back unchanged.
+The template refines in two steps at strength 0.7 on the shift-6 grid, with
+DPM++ 2M SDE Heun at eta 1.5. **Final step correction** beside the refine stage
+defaults to 0.75. Set it to 0 to disable the correction.
+
+**Final Step Capture** saves the uncorrected result and guesses before the
+correction. Open the capture in **Final Step Apply** to try another strength
+without rerunning refinement. The template saves captures under
+`output/latents/h3/`.
 
 Each stage is one subgraph with its settings on the node. Plan settings and
 LoRA strength do not invalidate the cached draft; the seed does. To refine a

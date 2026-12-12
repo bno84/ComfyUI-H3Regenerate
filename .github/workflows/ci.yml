@@ -104,7 +104,7 @@ jobs:
           --node MiniMaxH3ContextWindows --node MiniMaxH3LatentUpscaleWithModel
           --node VideoFinishSaveVideo
           --route /api/workflow_templates
-          --workflow "pack/example_workflows/H3 Regenerate - Ref2VA draft, upscale, refine.json"
+          --workflow "pack/example_workflows/H3 Regenerate - one Ref2VA clip, draft, upscale, refine.json"
           --workflow "pack/example_workflows/H3 Regenerate - two Ref2VA clips, refine in clip windows.json"
           --workflow "pack/example_workflows/H3 Regenerate - prepare reference.json"
 
