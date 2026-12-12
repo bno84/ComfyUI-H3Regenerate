@@ -146,7 +146,7 @@ class Sampling(unittest.TestCase):
 
     def test_result_moves_to_the_zero_prediction(self):
         for name in self.SAMPLERS:
-            for sigmas, strength in ((REFINE, 0.5), (REFINE, 1.0), ([0.8, 0.5, 0.0], 0.7), (REFINE, -0.5)):
+            for sigmas, strength in ((REFINE, 0.75), (REFINE, 1.0), ([0.8, 0.5, 0.0], 3.0), (REFINE, -0.5)):
                 self.model.calls = 0
                 base = run(self.model, comfy.samplers.sampler_object(name), sigmas, self.latent)
                 calls = self.model.calls
@@ -159,7 +159,8 @@ class Sampling(unittest.TestCase):
                 s_prev, s_last = sigmas[-3], sigmas[-2]
                 d_prev, d_last = by_sigma[round(s_prev, 5)], by_sigma[round(s_last, 5)]
                 zero = d_last + s_last / (s_prev - s_last) * (d_last - d_prev)
-                torch.testing.assert_close(out, base + strength * (zero - base), msg=lambda m: "{}: {}".format(name, m))
+                torch.testing.assert_close(out, base + (strength / 3) * (zero - base),
+                                           msg=lambda m: "{}: {}".format(name, m))
                 self.assertGreater(float((out - base).abs().max()), 1e-3, name)
 
     def test_single_step_or_no_zero_end_is_unchanged(self):
@@ -233,12 +234,12 @@ class CaptureAndApply(unittest.TestCase):
             out, guesses = self.capture(model, name, sigmas, latent)
             self.assertTrue(torch.equal(out, base), name)  # capturing changes nothing
             self.assertTrue(guesses.endswith(final_step.GUESSES_SUFFIX + " [output]"), guesses)
-            for strength in (0.0, 0.25, 1.0, -0.5):
+            for strength in (0.0, 0.75, 1.0, 3.0, -0.5):
                 expected = run(model, corrected(comfy.samplers.sampler_object(name), strength), sigmas, latent)
                 got, info = self.apply(guesses, strength)
                 self.assertTrue(torch.equal(got, expected), (name, strength))
             if sigmas[1] == 0.6:
-                self.assertIn("c 3.000, strength 0.500, push 1.500", self.apply(guesses, 0.5)[1])
+                self.assertIn("c 3.000, k 0.333, push 1.000", self.apply(guesses, 1.0)[1])
 
     def test_apply_matches_on_a_masked_av_latent(self):
         model = ToyFlow(4)

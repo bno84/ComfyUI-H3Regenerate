@@ -31,7 +31,8 @@ change.
 Open **H3 Regenerate - Ref2VA draft, upscale, refine** under
 **ComfyUI-H3Regenerate** in the template browser. Replace the reference image
 and prompt, then run. It drafts with the Turbo model, upscales the latent,
-refines it with the strict LoRA, and puts the draft's audio back unchanged.
+refines it with the strict LoRA, and puts the draft's audio back unchanged. **Final-step strength** above the
+refine stage defaults to 0.75. Set it to 0 to disable the correction.
 
 Each stage is one subgraph with its settings on the node. Plan settings and
 LoRA strength do not invalidate the cached draft; the seed does. To refine a
@@ -126,12 +127,12 @@ like are Euler, on 3 only their middle step is corrected.
 **KSamplerSelect** or a sampler node and **SamplerCustomAdvanced**) and moves
 the result towards the clean guess extrapolated to sigma 0 through the last
 two steps' guesses: `D_n + c · (D_n − D_n−1)`, with
-`c = σ_n / (σ_n−1 − σ_n)`. Strength 0 is the sampler unchanged; 1 is that
-extrapolation, the exact last step of the flow ODE when the guess changes
-linearly with sigma. The push per strength depends on the schedule: `c` is 3 on
-0.8, 0.6, 0 and 2.33 on 0.8, 0.686, 0.48, 0. On 2- and 3-step H3 refines with
-DPM++ 2M SDE, 0.25 (the default) sharpened hair, coat and armor cleanly; from
-0.5 texture turned etched and blocky, and darker.
+`c = σ_n / (σ_n−1 − σ_n)`. The blend weight is `k = strength / 3`.
+Strength 0 leaves the result unchanged, 1 uses `k = 1/3`, and 3 applies the
+full extrapolation. The effective push depends on the schedule. On the tested
+H3 clip with DPM++ 2M SDE, 0.75 sharpened cleanly and a grid began to show in
+motion around 1.05. Multiply old experimental strength values by 3 to get the
+same result where the new range allows it.
 
 It sharpens like an unsharp mask between the last two guesses, without model
 calls, and works with any windows and tiles. It can also sharpen tile seams

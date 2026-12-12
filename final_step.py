@@ -10,12 +10,14 @@ D(0): the clean guess extrapolated to sigma 0 along the line through the last
 two guesses in sigma,
 
     D(0) = D_n + c (D_n - D_{n-1}),   c = sigma_n / (sigma_{n-1} - sigma_n)
-    out  = x + strength (D(0) - x)    (x = the sampler's own result, ~ D_n)
+    out  = x + k (D(0) - x)           (x = the sampler's own result, ~ D_n)
+
+The nodes expose strength = 3k.
 
 Why sigma: ComfyUI integrates flow models as dx/dsigma = (x - D) / sigma, whose
 exact solution from sigma_n down to 0 is x(0) = D(0) for any D that is linear
 in sigma (x(t)/t gains the integral of D(u)/u^2; the D_n part survives, the
-slope part vanishes with t). So strength 1 is the exact last step of that ODE
+slope part vanishes with t). So k = 1 is the exact last step of that ODE
 under a first-order model of D, and core's own cfgpp_ud10_ab sampler uses the
 same "zero prediction". In log-SNR (DPM++ 2M, res_multistep) the last step is
 infinitely long and the slope term diverges; there is no finite limit to take.
@@ -125,7 +127,7 @@ def describe(s_prev, s_last, strength=None):
     c = zero_coefficient(s_prev, s_last)
     text = "sigma {:.4f} -> {:.4f} -> 0, c {:.3f}".format(s_prev, s_last, c)
     if strength is not None:
-        text += ", strength {:.3f}, push {:.3f} x (D_n - D_n-1)".format(strength, strength * c)
+        text += ", k {:.3f}, push {:.3f} x (D_n - D_n-1)".format(strength, strength * c)
     return text
 
 
@@ -235,10 +237,12 @@ def guesses_files():
     return checkpoint_files(GUESSES_SUFFIX)
 
 
-STRENGTH_TOOLTIP = ("0 is the sampler unchanged. 1 ends on the clean guess extrapolated to sigma 0 through the last "
-                    "two steps' guesses. The push is strength x sigma_n / (sigma_n-1 - sigma_n) times their "
-                    "difference: 3 on 0.8, 0.6, 0 and 2.33 on 0.8, 0.686, 0.48, 0. On H3 refines 0.25 sharpened "
-                    "cleanly; from 0.5 texture turned etched and blocky. Negative values soften.")
+STRENGTH_OPTIONS = {
+    "default": 0.75, "min": -3.0, "max": 3.0, "step": 0.05,
+    "tooltip": ("Correction weight k is strength / 3. At 0 the sampler is unchanged; 3 applies the full "
+                "extrapolation to sigma 0. On the tested H3 clip, 0.75 sharpened cleanly and a grid began "
+                "to show in motion around 1.05. Negative values soften."),
+}
 
 
 class H3RegenerateFinalStepCorrection:
@@ -246,8 +250,7 @@ class H3RegenerateFinalStepCorrection:
     def INPUT_TYPES(cls):
         return {"required": {
             "sampler": ("SAMPLER",),
-            "strength": ("FLOAT", {"default": 0.25, "min": -1.0, "max": 3.0, "step": 0.05,
-                                   "tooltip": STRENGTH_TOOLTIP}),
+            "strength": ("FLOAT", STRENGTH_OPTIONS.copy()),
         }}
 
     RETURN_TYPES = ("SAMPLER",)
@@ -261,7 +264,7 @@ class H3RegenerateFinalStepCorrection:
                    "exact. Needs at least two steps ending at 0; otherwise the sampler is unchanged.")
 
     def wrap(self, sampler, strength):
-        return (wrap_sampler(sampler, strength),)
+        return (wrap_sampler(sampler, strength / 3),)
 
 
 class H3RegenerateFinalStepCapture:
@@ -292,8 +295,7 @@ class H3RegenerateFinalStepApply:
     def INPUT_TYPES(cls):
         return {"required": {
             "guesses": (guesses_files(), {"tooltip": "A capture from H3 Regenerate Final Step Capture."}),
-            "strength": ("FLOAT", {"default": 0.25, "min": -1.0, "max": 3.0, "step": 0.05,
-                                   "tooltip": STRENGTH_TOOLTIP}),
+            "strength": ("FLOAT", STRENGTH_OPTIONS.copy()),
         }}
 
     RETURN_TYPES = ("LATENT", "STRING")
@@ -307,7 +309,8 @@ class H3RegenerateFinalStepApply:
     def apply(self, guesses, strength):
         import folder_paths
         data = load_guesses(folder_paths.get_annotated_filepath(guesses))
-        return (apply_guesses(data, strength), describe(data["s_prev"], data["s_last"], strength))
+        k = strength / 3
+        return (apply_guesses(data, k), describe(data["s_prev"], data["s_last"], k))
 
     @classmethod
     def IS_CHANGED(cls, guesses, strength):

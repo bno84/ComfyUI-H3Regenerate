@@ -1,8 +1,8 @@
 {
  "id": "4f7dcac2-3808-5149-a45a-b555e4e2e02a",
  "revision": 0,
- "last_node_id": 82,
- "last_link_id": 218,
+ "last_node_id": 83,
+ "last_link_id": 219,
  "nodes": [
   {
    "id": 1,
@@ -97,7 +97,7 @@
     991.3333333333334
    ],
    "flags": {},
-   "order": 17,
+   "order": 18,
    "mode": 0,
    "inputs": [
     {
@@ -175,7 +175,7 @@
     490
    ],
    "flags": {},
-   "order": 16,
+   "order": 17,
    "mode": 0,
    "inputs": [
     {
@@ -304,7 +304,7 @@
     300
    ],
    "flags": {},
-   "order": 19,
+   "order": 20,
    "mode": 0,
    "inputs": [
     {
@@ -340,7 +340,7 @@
     991.3333333333334
    ],
    "flags": {},
-   "order": 26,
+   "order": 27,
    "mode": 0,
    "inputs": [
     {
@@ -552,7 +552,7 @@
     760
    ],
    "flags": {},
-   "order": 13,
+   "order": 14,
    "mode": 0,
    "inputs": [
     {
@@ -791,7 +791,7 @@
     420
    ],
    "flags": {},
-   "order": 15,
+   "order": 16,
    "mode": 0,
    "inputs": [
     {
@@ -943,7 +943,7 @@
     300
    ],
    "flags": {},
-   "order": 21,
+   "order": 22,
    "mode": 0,
    "inputs": [
     {
@@ -1018,7 +1018,7 @@
     520
    ],
    "flags": {},
-   "order": 25,
+   "order": 26,
    "mode": 0,
    "inputs": [
     {
@@ -1074,7 +1074,7 @@
      "label": "sampler",
      "name": "sampler",
      "type": "SAMPLER",
-     "link": 218
+     "link": 219
     },
     {
      "label": "checkpoint prefix",
@@ -1286,7 +1286,7 @@
     380
    ],
    "flags": {},
-   "order": 18,
+   "order": 19,
    "mode": 0,
    "inputs": [
     {
@@ -1504,7 +1504,7 @@
     420
    ],
    "flags": {},
-   "order": 22,
+   "order": 23,
    "mode": 0,
    "inputs": [
     {
@@ -1655,7 +1655,7 @@
     991.3333333333334
    ],
    "flags": {},
-   "order": 23,
+   "order": 24,
    "mode": 0,
    "inputs": [
     {
@@ -1733,7 +1733,7 @@
     46
    ],
    "flags": {},
-   "order": 20,
+   "order": 21,
    "mode": 0,
    "inputs": [
     {
@@ -1776,7 +1776,7 @@
     46
    ],
    "flags": {},
-   "order": 24,
+   "order": 25,
    "mode": 0,
    "inputs": [
     {
@@ -1819,7 +1819,7 @@
     132
    ],
    "flags": {},
-   "order": 12,
+   "order": 13,
    "mode": 0,
    "inputs": [
     {
@@ -1908,7 +1908,7 @@
     433.5260189896278
    ],
    "flags": {},
-   "order": 11,
+   "order": 12,
    "mode": 0,
    "inputs": [
     {
@@ -1976,7 +1976,7 @@
     148
    ],
    "flags": {},
-   "order": 14,
+   "order": 15,
    "mode": 0,
    "inputs": [
     {
@@ -2030,8 +2030,8 @@
    "id": 76,
    "type": "SamplerDPMPP_2M_SDE",
    "pos": [
-    2628.8268433336216,
-    -205.36718378614586
+    2100,
+    -300
    ],
    "size": [
     440,
@@ -2060,6 +2060,45 @@
     1,
     1,
     "cpu"
+   ]
+  },
+  {
+   "id": 83,
+   "type": "H3RegenerateFinalStepCorrection",
+   "pos": [
+    2620,
+    -128
+   ],
+   "size": [
+    460,
+    82
+   ],
+   "flags": {},
+   "order": 9,
+   "mode": 0,
+   "inputs": [
+    {
+     "name": "sampler",
+     "type": "SAMPLER",
+     "link": 218
+    }
+   ],
+   "outputs": [
+    {
+     "name": "sampler",
+     "type": "SAMPLER",
+     "links": [
+      219
+     ]
+    }
+   ],
+   "title": "Final-step strength",
+   "properties": {
+    "Node name for S&R": "H3RegenerateFinalStepCorrection",
+    "cnr_id": "comfyui-h3regenerate"
+   },
+   "widgets_values": [
+    0.75
    ]
   }
  ],
@@ -2484,8 +2523,8 @@
    218,
    76,
    0,
-   44,
-   8,
+   83,
+   0,
    "SAMPLER"
   ],
   [
@@ -2503,6 +2542,14 @@
    74,
    1,
    "INT"
+  ],
+  [
+   219,
+   83,
+   0,
+   44,
+   8,
+   "SAMPLER"
   ]
  ],
  "groups": [],
@@ -2513,8 +2560,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 82,
-     "lastLinkId": 218,
+     "lastNodeId": 83,
+     "lastLinkId": 219,
      "lastRerouteId": 0
     },
     "revision": 0,
@@ -3008,8 +3055,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 82,
-     "lastLinkId": 218,
+     "lastNodeId": 83,
+     "lastLinkId": 219,
      "lastRerouteId": 0
     },
     "revision": 0,
@@ -4421,8 +4468,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 82,
-     "lastLinkId": 218,
+     "lastNodeId": 83,
+     "lastLinkId": 219,
      "lastRerouteId": 0
     },
     "revision": 0,
@@ -5085,8 +5132,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 82,
-     "lastLinkId": 218,
+     "lastNodeId": 83,
+     "lastLinkId": 219,
      "lastRerouteId": 0
     },
     "revision": 0,
@@ -5604,8 +5651,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 82,
-     "lastLinkId": 218,
+     "lastNodeId": 83,
+     "lastLinkId": 219,
      "lastRerouteId": 0
     },
     "revision": 0,
@@ -6759,8 +6806,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 82,
-     "lastLinkId": 218,
+     "lastNodeId": 83,
+     "lastLinkId": 219,
      "lastRerouteId": 0
     },
     "revision": 0,

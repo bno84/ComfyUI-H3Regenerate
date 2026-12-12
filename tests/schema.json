@@ -314,7 +314,7 @@
         ],
         "strength": [
           "FLOAT",
-          0.25
+          0.75
         ]
       },
       "optional": {}
@@ -356,7 +356,7 @@
         ],
         "strength": [
           "FLOAT",
-          0.25
+          0.75
         ]
       },
       "optional": {}
