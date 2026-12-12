@@ -1,14 +1,10 @@
 """Shared test setup: ComfyUI in CPU mode and this pack imported as a package."""
 
 import importlib
-import os
 from pathlib import Path
 import sys
 
 import comfy.options
-
-# Tests must never append to a real tile disagreement log set for the server.
-os.environ.pop("H3_TILE_DIAG", None)
 
 # Select ComfyUI's CPU mode before model management probes for a GPU.
 comfy.options.enable_args_parsing()

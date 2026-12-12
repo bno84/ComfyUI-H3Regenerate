@@ -184,9 +184,7 @@ PYTHONPATH=/path/to/ComfyUI python -m unittest discover -s tests -v
 
 Set `H3_2D_UPSCALER`, `H3_3D_UPSCALER` and `H3_REFINER_LORA` to also test the
 real weights, and `LBH_UPSCALER_PATH` to compare the 2D upscaler with
-upstream. On the server, `H3_TILE_DIAG` set to a file path logs how much the
-tiles' predictions disagree where they overlap, per tiled forward (JSON
-lines). After a deliberate change to node inputs, regenerate
+upstream. After a deliberate change to node inputs, regenerate
 `tests/schema.json` with `H3REGENERATE_UPDATE_SCHEMA=1`. Releases:
 [RELEASING.md](RELEASING.md).
 

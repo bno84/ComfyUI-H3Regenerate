@@ -22,15 +22,7 @@ the sampler's own scale (step + calls done / calls per step, of steps), with
 windows x tiles calls per step. At every step's end this equals the sampler's
 own count, so the bar never runs back. Each update also lets a cancel stop
 between tiles.
-
-Set H3_TILE_DIAG to a file path to append, per tiled forward, how much the
-tiles' video predictions disagree where they overlap (JSON lines). It never
-changes the output.
 """
-
-import json
-import logging
-import os
 
 import comfy.patcher_extension
 
@@ -38,7 +30,6 @@ WRAPPER_KEY = "H3RegenerateSpatialTiles"
 OPTIONS_KEY = "h3_regenerate_tiles"
 PIXELS_PER_LATENT = 16
 GRID = 32  # pixels; whole 2x2 DiT patches
-DIAG_ENV = "H3_TILE_DIAG"
 
 
 def axis_tiles(size, tile, overlap):
@@ -137,37 +128,6 @@ def _crop_payload(payload, y, h, x, w, full_hw):
     return out
 
 
-def _disagreement(count, total, squares, timestep, video_shape, tiles):
-    """Spread of the tiles' video predictions where two or more overlap: RMS and the worst latent position."""
-    import torch
-    overlap = count > 1
-    if not bool(overlap.any()):
-        return None
-    mean = total / count.clamp(min=1)
-    var = (squares / count.clamp(min=1) - mean * mean).clamp(min=0)  # over tiles, per element
-    per_pos = var.mean(dim=tuple(range(var.ndim - 2)))  # [H, W], averaged over batch, channels and time
-    scale = float((mean[..., overlap] ** 2).mean().sqrt())
-    rms = float(per_pos[overlap].mean().sqrt())
-    worst = per_pos.masked_fill(~overlap, -1).flatten().argmax()
-    wy, wx = divmod(int(worst), per_pos.shape[1])
-    # the centre line of every overlap band: comparable across overlap widths, unlike the whole overlap
-    seam = torch.zeros_like(overlap)
-    for axis, spans in ((0, sorted({(y, h) for y, h, _, _ in tiles})), (1, sorted({(x, w) for _, _, x, w in tiles}))):
-        for (a, la), (b, _) in zip(spans, spans[1:]):
-            centre = (b + a + la - 1) // 2
-            if axis == 0:
-                seam[centre, :] = True
-            else:
-                seam[:, centre] = True
-    seam &= overlap
-    seam_rms = float(per_pos[seam].mean().sqrt()) if bool(seam.any()) else None
-    seam_scale = float((mean[..., seam] ** 2).mean().sqrt()) if bool(seam.any()) else None
-    return {"sigma": float(timestep.flatten()[0]) / 1000.0, "video_latent": list(video_shape), "tiles": len(tiles),
-            "overlap_positions": int(overlap.sum()), "rms": rms, "relative_rms": rms / scale if scale else None,
-            "seam_rms": seam_rms, "seam_relative_rms": seam_rms / seam_scale if seam_scale else None,
-            "worst_rms": float(per_pos[wy, wx].sqrt()), "worst_at": [wy, wx]}
-
-
 def _step(transformer_options):
     """(step index, step count) of the running sampler, or None outside a sampler."""
     import torch
@@ -224,7 +184,6 @@ class _Progress:
 class SpatialTiler:
     def __init__(self, spec, context_handler=None):
         self.spec = spec
-        self.diag_path = os.environ.get(DIAG_ENV) or None
         self.progress = _Progress(context_handler)
 
     def __call__(self, executor, x, timestep, context, transformer_options={}, **kwargs):
@@ -245,11 +204,6 @@ class SpatialTiler:
         video_sum = torch.zeros(video.shape, device=video.device, dtype=torch.float32)
         weight_sum = torch.zeros((lat_h, lat_w), device=video.device, dtype=torch.float32)
         audio_sum = torch.zeros(audio.shape, device=audio.device, dtype=torch.float32)
-        diag = None
-        if self.diag_path:
-            diag = (torch.zeros((lat_h, lat_w), device=video.device, dtype=torch.float32),
-                    torch.zeros(video.shape, device=video.device, dtype=torch.float32),
-                    torch.zeros(video.shape, device=video.device, dtype=torch.float32))
         for tile_index, (y, h, x0, w) in enumerate(tiles):
             tile_kwargs = dict(kwargs)
             tile_payload = _crop_payload(payload, y, h, x0, w, (lat_h, lat_w))
@@ -266,24 +220,8 @@ class SpatialTiler:
             weight_sum[y:y + h, x0:x0 + w] += weight
             audio_sum += out[1].float()
             self.progress.report(transformer_options, tile_index, len(tiles))
-            if diag is not None:
-                pred = out[0].float()
-                diag[0][y:y + h, x0:x0 + w] += 1
-                diag[1][..., y:y + h, x0:x0 + w] += pred
-                diag[2][..., y:y + h, x0:x0 + w].addcmul_(pred, pred)
-        if diag is not None:
-            self._report(_disagreement(*diag, timestep, video.shape, tiles))
         return [(video_sum / weight_sum).to(video.dtype), (audio_sum / len(tiles)).to(audio.dtype)]
 
-    def _report(self, record):
-        if record is None:
-            return
-        logging.info("H3 tile disagreement: %s", json.dumps(record))
-        try:
-            with open(self.diag_path, "a") as f:
-                f.write(json.dumps(record) + "\n")
-        except OSError as e:
-            logging.warning("H3 tile disagreement: cannot write %s: %s", self.diag_path, e)
 
 
 def apply_tiles(model, spec):
