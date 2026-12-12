@@ -45,6 +45,15 @@ Each stage is one subgraph with its settings on the node. Plan settings and
 LoRA strength do not invalidate the cached draft; the seed does. To refine a
 draft again later, load its checkpoint with **H3 Load AV Latent**.
 
+## Template: replay a captured final step
+
+Open **H3 Regenerate - replay final step correction** and select an H3 AV
+capture in **Choose capture and strength**. Set the strength and match the
+source clip's FPS in **Create video** (24 by default). The workflow decodes
+the captured video and audio with the H3 VAEs and saves the replay under
+`output/raw/video/h3-regenerate-replay/`. Each strength only needs decoding
+and saving.
+
 ## Template: prepare a reference
 
 **H3 Regenerate - prepare reference** scales a large reference image down to
