@@ -129,11 +129,12 @@ class H3RegenerateFinalStepCorrection:
     def INPUT_TYPES(cls):
         return {"required": {
             "sampler": ("SAMPLER",),
-            "strength": ("FLOAT", {"default": 0.5, "min": -1.0, "max": 3.0, "step": 0.05,
+            "strength": ("FLOAT", {"default": 0.25, "min": -1.0, "max": 3.0, "step": 0.05,
                                    "tooltip": "0 is the sampler unchanged. 1 ends on the clean guess extrapolated to "
                                               "sigma 0 through the last two steps' guesses. The push is strength x "
                                               "sigma_n / (sigma_n-1 - sigma_n) times their difference; on "
-                                              "0.8, 0.667, 0.444, 0 that factor is 2. Negative values soften."}),
+                                              "0.8, 0.686, 0.48, 0 that factor is 2.33. On H3 refines, 0.25 sharpened cleanly; from 0.5 "
+                                              "texture turned etched and blocky. Negative values soften."}),
         }}
 
     RETURN_TYPES = ("SAMPLER",)

@@ -128,8 +128,10 @@ the result towards the clean guess extrapolated to sigma 0 through the last
 two steps' guesses: `D_n + c · (D_n − D_n−1)`, with
 `c = σ_n / (σ_n−1 − σ_n)`. Strength 0 is the sampler unchanged; 1 is that
 extrapolation, the exact last step of the flow ODE when the guess changes
-linearly with sigma. The push per strength depends on the schedule: `c` is 2 on
-0.8, 0.667, 0.444, 0, so start around 0.25 to 0.5.
+linearly with sigma. The push per strength depends on the schedule: `c` is 3 on
+0.8, 0.6, 0 and 2.33 on 0.8, 0.686, 0.48, 0. On 2- and 3-step H3 refines with
+DPM++ 2M SDE, 0.25 (the default) sharpened hair, coat and armor cleanly; from
+0.5 texture turned etched and blocky, and darker.
 
 It sharpens like an unsharp mask between the last two guesses, without model
 calls, and works with any windows and tiles. It can also sharpen tile seams
