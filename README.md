@@ -37,6 +37,12 @@ Each stage is one subgraph with its settings on the node. Plan settings and
 LoRA strength do not invalidate the cached draft; the seed does. To refine a
 draft again later, load its checkpoint with **H3 Load AV Latent**.
 
+## Template: prepare a reference
+
+**H3 Regenerate - prepare reference** scales a large reference image down to
+the target size that **H3 Regenerate Sizes** picks, crops and sharpens it,
+with core nodes only.
+
 ## Template: two clips, refined in clip windows
 
 **H3 Regenerate - two Ref2VA clips, refine in clip windows** drafts two clips

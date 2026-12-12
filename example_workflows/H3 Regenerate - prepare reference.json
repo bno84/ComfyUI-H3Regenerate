@@ -1,0 +1,541 @@
+{
+ "id": "06fea6ed-6120-5e19-be71-c379041672c3",
+ "revision": 0,
+ "last_node_id": 11,
+ "last_link_id": 13,
+ "nodes": [
+  {
+   "id": 1,
+   "type": "LoadImage",
+   "pos": [
+    0,
+    0
+   ],
+   "size": [
+    340,
+    420
+   ],
+   "flags": {},
+   "order": 0,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "COMBO",
+     "widget": {
+      "name": "image"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "choose file to upload",
+     "name": "upload",
+     "type": "IMAGEUPLOAD",
+     "widget": {
+      "name": "upload"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      1,
+      2,
+      12
+     ]
+    },
+    {
+     "localized_name": "MASK",
+     "name": "MASK",
+     "type": "MASK",
+     "slot_index": 1,
+     "links": []
+    }
+   ],
+   "title": "Reference",
+   "properties": {
+    "Node name for S&R": "LoadImage",
+    "cnr_id": "comfy-core",
+    "ver": "0.45.0"
+   },
+   "widgets_values": [
+    "h3-regenerate-reference.png",
+    "image"
+   ]
+  },
+  {
+   "id": 2,
+   "type": "H3RegenerateSizes",
+   "pos": [
+    380,
+    0
+   ],
+   "size": [
+    400,
+    520
+   ],
+   "flags": {},
+   "order": 2,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "reference",
+     "name": "reference",
+     "type": "IMAGE",
+     "link": 1
+    },
+    {
+     "localized_name": "mode",
+     "name": "mode",
+     "type": "COMBO",
+     "widget": {
+      "name": "mode"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "short_edge",
+     "name": "short_edge",
+     "type": "INT",
+     "widget": {
+      "name": "short_edge"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "target_factor",
+     "name": "target_factor",
+     "type": "COMBO",
+     "widget": {
+      "name": "target_factor"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "fixed_factor",
+     "name": "fixed_factor",
+     "type": "BOOLEAN",
+     "widget": {
+      "name": "fixed_factor"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "draft_width",
+     "name": "draft_width",
+     "type": "INT",
+     "slot_index": 0,
+     "links": []
+    },
+    {
+     "localized_name": "draft_height",
+     "name": "draft_height",
+     "type": "INT",
+     "slot_index": 1,
+     "links": []
+    },
+    {
+     "localized_name": "factor",
+     "name": "factor",
+     "type": "FLOAT",
+     "slot_index": 2,
+     "links": []
+    },
+    {
+     "localized_name": "target_width",
+     "name": "target_width",
+     "type": "INT",
+     "slot_index": 3,
+     "links": [
+      3
+     ]
+    },
+    {
+     "localized_name": "target_height",
+     "name": "target_height",
+     "type": "INT",
+     "slot_index": 4,
+     "links": [
+      4
+     ]
+    }
+   ],
+   "title": "H3 sizes finder",
+   "properties": {
+    "Node name for S&R": "H3RegenerateSizes",
+    "cnr_id": "comfyui-h3regenerate",
+    "ver": "0.1.0"
+   },
+   "widgets_values": [
+    "target → draft",
+    1440,
+    "2.0",
+    true
+   ]
+  },
+  {
+   "id": 3,
+   "type": "ImageScale",
+   "pos": [
+    820,
+    0
+   ],
+   "size": [
+    320,
+    160
+   ],
+   "flags": {},
+   "order": 3,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 2
+    },
+    {
+     "localized_name": "upscale_method",
+     "name": "upscale_method",
+     "type": "COMBO",
+     "widget": {
+      "name": "upscale_method"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "width",
+     "name": "width",
+     "type": "INT",
+     "widget": {
+      "name": "width"
+     },
+     "link": 3
+    },
+    {
+     "localized_name": "height",
+     "name": "height",
+     "type": "INT",
+     "widget": {
+      "name": "height"
+     },
+     "link": 4
+    },
+    {
+     "localized_name": "crop",
+     "name": "crop",
+     "type": "COMBO",
+     "widget": {
+      "name": "crop"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      5
+     ]
+    }
+   ],
+   "title": "Downscale + crop to target",
+   "properties": {
+    "Node name for S&R": "ImageScale",
+    "cnr_id": "comfy-core",
+    "ver": "0.45.0"
+   },
+   "widgets_values": [
+    "lanczos",
+    1408,
+    2048,
+    "center"
+   ]
+  },
+  {
+   "id": 4,
+   "type": "ImageSharpen",
+   "pos": [
+    820.4958677685954,
+    212.80991735537197
+   ],
+   "size": [
+    320,
+    130
+   ],
+   "flags": {},
+   "order": 4,
+   "mode": 0,
+   "showAdvanced": true,
+   "inputs": [
+    {
+     "localized_name": "image",
+     "name": "image",
+     "type": "IMAGE",
+     "link": 5
+    },
+    {
+     "localized_name": "sharpen_radius",
+     "name": "sharpen_radius",
+     "type": "INT",
+     "widget": {
+      "name": "sharpen_radius"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "sigma",
+     "name": "sigma",
+     "type": "FLOAT",
+     "widget": {
+      "name": "sigma"
+     },
+     "link": null
+    },
+    {
+     "localized_name": "alpha",
+     "name": "alpha",
+     "type": "FLOAT",
+     "widget": {
+      "name": "alpha"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "IMAGE",
+     "name": "IMAGE",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      6
+     ]
+    }
+   ],
+   "title": "Sharpen target",
+   "properties": {
+    "Node name for S&R": "ImageSharpen",
+    "cnr_id": "comfy-core",
+    "ver": "0.45.0"
+   },
+   "widgets_values": [
+    2,
+    0.8,
+    0.05
+   ]
+  },
+  {
+   "id": 5,
+   "type": "SaveImage",
+   "pos": [
+    1172.231404958681,
+    4.132231404958677
+   ],
+   "size": [
+    360,
+    420
+   ],
+   "flags": {},
+   "order": 5,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "link": 6
+    },
+    {
+     "localized_name": "filename_prefix",
+     "name": "filename_prefix",
+     "type": "STRING",
+     "widget": {
+      "name": "filename_prefix"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [
+    {
+     "localized_name": "images",
+     "name": "images",
+     "type": "IMAGE",
+     "slot_index": 0,
+     "links": [
+      13
+     ]
+    }
+   ],
+   "title": "Target-size reference",
+   "properties": {
+    "Node name for S&R": "SaveImage",
+    "cnr_id": "comfy-core",
+    "ver": "0.45.0"
+   },
+   "widgets_values": [
+    "h3-refs/target"
+   ]
+  },
+  {
+   "id": 10,
+   "type": "MarkdownNote",
+   "pos": [
+    8.753448230120839,
+    -205.3917371459384
+   ],
+   "size": [
+    360.5159743299838,
+    137.20380500586776
+   ],
+   "flags": {},
+   "order": 1,
+   "mode": 0,
+   "inputs": [],
+   "outputs": [],
+   "title": "Prepare reference images",
+   "properties": {},
+   "widgets_values": [
+    "Prepares a large reference as the refine pass's target size.\n\n1. Load the reference.\n2. Use the **H3 sizes finder** to find a setting you like. It will try to stay close to your reference while optimizing for an H3 refinement workflow.\n3. Keep sharpening settings mild. The VAE doesn't pick this up perfectly anyway, better not introduce artifacts."
+   ],
+   "color": "#432",
+   "bgcolor": "#653"
+  },
+  {
+   "id": 11,
+   "type": "ImageCompare",
+   "pos": [
+    1566.907016154093,
+    2.4689580072497392
+   ],
+   "size": [
+    400,
+    350
+   ],
+   "flags": {},
+   "order": 6,
+   "mode": 0,
+   "inputs": [
+    {
+     "localized_name": "image_a",
+     "name": "image_a",
+     "shape": 7,
+     "type": "IMAGE",
+     "link": 12
+    },
+    {
+     "localized_name": "image_b",
+     "name": "image_b",
+     "shape": 7,
+     "type": "IMAGE",
+     "link": 13
+    },
+    {
+     "localized_name": "compare_view",
+     "name": "compare_view",
+     "type": "IMAGECOMPARE",
+     "widget": {
+      "name": "compare_view"
+     },
+     "link": null
+    }
+   ],
+   "outputs": [],
+   "properties": {
+    "Node name for S&R": "ImageCompare",
+    "cnr_id": "comfy-core",
+    "ver": "0.45.0"
+   },
+   "widgets_values": []
+  }
+ ],
+ "links": [
+  [
+   1,
+   1,
+   0,
+   2,
+   0,
+   "IMAGE"
+  ],
+  [
+   2,
+   1,
+   0,
+   3,
+   0,
+   "IMAGE"
+  ],
+  [
+   5,
+   3,
+   0,
+   4,
+   0,
+   "IMAGE"
+  ],
+  [
+   6,
+   4,
+   0,
+   5,
+   0,
+   "IMAGE"
+  ],
+  [
+   3,
+   2,
+   3,
+   3,
+   2,
+   "INT"
+  ],
+  [
+   4,
+   2,
+   4,
+   3,
+   3,
+   "INT"
+  ],
+  [
+   12,
+   1,
+   0,
+   11,
+   0,
+   "IMAGE"
+  ],
+  [
+   13,
+   5,
+   0,
+   11,
+   1,
+   "IMAGE"
+  ]
+ ],
+ "groups": [],
+ "config": {},
+ "extra": {
+  "ds": {
+   "scale": 1.417248800000003,
+   "offset": [
+    272.9614076904097,
+    413.4884203251471
+   ]
+  }
+ },
+ "version": 0.4
+}
