@@ -2136,7 +2136,7 @@
     "cnr_id": "comfyui-h3regenerate"
    },
    "widgets_values": [
-    "latents/h3/final-step"
+    "latents/h3/regenerate"
    ]
   }
  ],
