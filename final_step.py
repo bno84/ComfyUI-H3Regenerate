@@ -149,13 +149,15 @@ CAPTURE_PREFIX = "latents/h3/final-step"
 def _streams(model, packed, latent=True):
     """A sampler-space tensor as a list of latent streams (video, audio for an AV latent).
 
-    Latents go to the output space; a mask is only split.
+    Latents go to the output space first, on the packed tensor as the guider does (H3 rescales the audio slice
+    there); a mask is only split.
     """
     import comfy.utils
     base = model.inner_model.inner_model  # KSamplerX0Inpaint -> guider -> BaseModel
+    if latent:
+        packed = base.process_latent_out(packed.to(torch.float32))
     shapes = getattr(base, "latent_shapes", None)
-    tensors = comfy.utils.unpack_latents(packed, shapes) if shapes and len(shapes) > 1 else [packed]
-    return [base.process_latent_out(t.to(torch.float32)) if latent else t for t in tensors]
+    return comfy.utils.unpack_latents(packed, shapes) if shapes and len(shapes) > 1 else [packed]
 
 
 def save_guesses(path, result, prev, last, s_prev, s_last, mask=None, extra_metadata=None):

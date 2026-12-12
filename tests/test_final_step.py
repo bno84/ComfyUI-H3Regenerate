@@ -64,11 +64,25 @@ class ToyFlow(torch.nn.Module):
     def extra_conds_shapes(self, **kwargs):
         return {}
 
-    def process_latent_in(self, latent):
+    # like H3, the sampler carries an AV latent's audio slice rescaled; only the packed layout says where it starts
+    AUDIO_SCALE = 2.0
+
+    def _scale_audio(self, latent, scale):
+        shapes = getattr(self, "latent_shapes", None)
+        if not shapes or len(shapes) < 2:
+            return latent
+        if latent.is_nested:  # the x0 output hands back the unpacked view
+            video, audio = latent.unbind()
+            return comfy.nested_tensor.NestedTensor([video, audio * scale])
+        latent = latent.clone()
+        latent[..., shapes[0][1:].numel():] *= scale
         return latent
 
+    def process_latent_in(self, latent):
+        return self._scale_audio(latent, self.AUDIO_SCALE)
+
     def process_latent_out(self, latent):
-        return latent
+        return self._scale_audio(latent, 1 / self.AUDIO_SCALE)
 
     def scale_latent_inpaint(self, sigma, noise, latent_image, **kwargs):
         return self.model_sampling.noise_scaling(sigma.reshape([sigma.shape[0]] + [1] * (len(noise.shape) - 1)),
@@ -242,6 +256,7 @@ class CaptureAndApply(unittest.TestCase):
             self.assertTrue(got.is_nested)
             for a, b in zip(got.unbind(), expected):
                 self.assertTrue(torch.equal(a, b), strength)
+            torch.testing.assert_close(got.unbind()[1], audio)  # frozen, and back in the latent's own scale
 
     def test_capture_needs_a_final_pair(self):
         model = ToyFlow(16)
