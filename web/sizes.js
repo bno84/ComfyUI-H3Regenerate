@@ -87,11 +87,16 @@ class SizesPanel {
     // Measured on its own: the root's height is the one the frontend gives the widget.
     this.body = document.createElement("div");
     this.root.append(this.body);
+    // During tab restore the widget can briefly be only a few pixels wide.
+    // Never expose a height measured at that width to ComfyUI's layout pass.
+    this.minHeight = 60;
     this.widget = node.addDOMWidget("sizes_panel", "sizes_panel", this.root, {
       serialize: false, hideOnZoom: false,
-      getMinHeight: () => Math.max(60, this.body.offsetHeight + 14),
+      getMinHeight: () => this.minHeight,
     });
     this.widget.serialize = false;
+    this.observer = new ResizeObserver(() => this.fit());
+    this.observer.observe(this.body);
     this.key = null;
     this.timer = setInterval(() => { if (this.root.isConnected) this.update(); }, 250);
     this.update();
@@ -147,12 +152,20 @@ class SizesPanel {
     const table = document.createElement("table");
     table.append(...rows);
     this.body.replaceChildren(table, ...paragraphs);
-    requestAnimationFrame(() => this.fit());
+    this.fit();
   }
 
   // Grows the node until the panel fits; never shrinks it below the size the user set.
   fit() {
     const node = this.node;
+    if (this.removed) return;
+    if (node.size[0] < MIN_WIDTH) node.setSize([MIN_WIDTH, node.size[1]]);
+    // Allow room for the widget margins and panel padding. ResizeObserver
+    // retries when the body has its actual layout width.
+    if (!this.root.isConnected || this.body.offsetWidth < MIN_WIDTH - 60) return;
+    const heightNeeded = Math.max(60, this.body.offsetHeight + 14);
+    if (heightNeeded === this.minHeight) return;
+    this.minHeight = heightNeeded;
     const needed = node.computeSize();
     const width = Math.max(node.size[0], MIN_WIDTH), height = Math.max(node.size[1], needed[1]);
     if (width !== node.size[0] || height !== node.size[1]) node.setSize([width, height]);
@@ -160,6 +173,8 @@ class SizesPanel {
   }
 
   remove() {
+    this.removed = true;
+    this.observer.disconnect();
     clearInterval(this.timer);
   }
 }
