@@ -41,6 +41,13 @@ correction. Open the capture in **Final Step Apply** to try another strength
 without rerunning refinement. The template saves captures under
 `output/latents/h3/`.
 
+The templates decode with the INT8 video VAE,
+`minimax_h3_video_vae_int8_convrot.safetensors`. Its decodes look the same as
+fp16 and run about 1.2× faster. Decode every video you compare side by side
+with the same VAE. Draft and refine run through **Model Attention Backend**
+set to `comfy kitchen attention`, dense INT8 attention; set it to
+`pytorch attention` if your GPU lacks it.
+
 Each stage is one subgraph with its settings on the node. Plan settings and
 LoRA strength do not invalidate the cached draft; the seed does. To refine a
 draft again later, load its checkpoint with **H3 Load AV Latent**.

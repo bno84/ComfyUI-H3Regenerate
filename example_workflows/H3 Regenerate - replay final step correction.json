@@ -87,7 +87,7 @@
     "ver": "0.45.0"
    },
    "widgets_values": [
-    "vae/MiniMax-H3-video_vae_fp16.safetensors"
+    "vae/minimax_h3_video_vae_int8_convrot.safetensors"
    ]
   },
   {

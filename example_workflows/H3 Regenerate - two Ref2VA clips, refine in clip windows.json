@@ -1,8 +1,8 @@
 {
   "id": "27252608-02d7-5e4e-b91a-f5b3cf59c00d",
   "revision": 0,
-  "last_node_id": 131,
-  "last_link_id": 276,
+  "last_node_id": 132,
+  "last_link_id": 277,
   "nodes": [
     {
       "id": 1,
@@ -679,7 +679,7 @@
         6,
         "dasiwa_minimax_h3_ref2va_v5xs_pruned_graviton_turbo_int8_row-wise_convrot_runtime_mixed.safetensors",
         "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
-        "vae/MiniMax-H3-video_vae_fp16.safetensors",
+        "vae/minimax_h3_video_vae_int8_convrot.safetensors",
         "minimax-h3/minimax_h3_audio_vae_fp32.safetensors"
       ]
     },
@@ -2040,8 +2040,8 @@
         "version": 1,
         "state": {
           "lastGroupId": 0,
-          "lastNodeId": 131,
-          "lastLinkId": 274,
+          "lastNodeId": 132,
+          "lastLinkId": 277,
           "lastRerouteId": 0
         },
         "revision": 0,
@@ -2655,7 +2655,7 @@
               "ver": "0.45.0"
             },
             "widgets_values": [
-              "vae/MiniMax-H3-video_vae_fp16.safetensors"
+              "vae/minimax_h3_video_vae_int8_convrot.safetensors"
             ]
           },
           {
@@ -2734,7 +2734,7 @@
                 "name": "MODEL",
                 "type": "MODEL",
                 "links": [
-                  124
+                  277
                 ]
               }
             ],
@@ -2747,6 +2747,46 @@
             "widgets_values": [
               "dasiwa_minimax_h3_ref2va_v5xs_pruned_graviton_turbo_int8_row-wise_convrot_runtime_mixed.safetensors",
               "default"
+            ]
+          },
+          {
+            "id": 132,
+            "type": "ModelAttentionBackend",
+            "pos": [
+              1040,
+              360
+            ],
+            "size": [
+              460,
+              82
+            ],
+            "flags": {},
+            "order": 0,
+            "mode": 0,
+            "inputs": [
+              {
+                "localized_name": "model",
+                "name": "model",
+                "type": "MODEL",
+                "link": 277
+              }
+            ],
+            "outputs": [
+              {
+                "localized_name": "model",
+                "name": "model",
+                "type": "MODEL",
+                "links": [
+                  124
+                ]
+              }
+            ],
+            "title": "Refiner attention backend",
+            "properties": {
+              "Node name for S&R": "ModelAttentionBackend"
+            },
+            "widgets_values": [
+              "comfy kitchen attention"
             ]
           }
         ],
@@ -2826,7 +2866,7 @@
           },
           {
             "id": 124,
-            "origin_id": 70,
+            "origin_id": 132,
             "origin_slot": 0,
             "target_id": -20,
             "target_slot": 6,
@@ -2911,6 +2951,14 @@
             "target_id": 15,
             "target_slot": 0,
             "type": "COMBO"
+          },
+          {
+            "id": 277,
+            "origin_id": 70,
+            "origin_slot": 0,
+            "target_id": 132,
+            "target_slot": 0,
+            "type": "MODEL"
           }
         ],
         "extra": {}

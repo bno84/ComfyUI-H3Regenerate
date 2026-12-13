@@ -1,8 +1,8 @@
 {
  "id": "e8077ea7-76a7-4269-9579-dbaa89afa979",
  "revision": 0,
- "last_node_id": 84,
- "last_link_id": 221,
+ "last_node_id": 85,
+ "last_link_id": 222,
  "nodes": [
   {
    "id": 1,
@@ -536,7 +536,7 @@
     "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors",
     "minimax",
     "default",
-    "vae/MiniMax-H3-video_vae_fp16.safetensors",
+    "vae/minimax_h3_video_vae_int8_convrot.safetensors",
     "minimax-h3/minimax_h3_audio_vae_fp32.safetensors"
    ]
   },
@@ -2606,8 +2606,8 @@
     "version": 1,
     "state": {
      "lastGroupId": 0,
-     "lastNodeId": 84,
-     "lastLinkId": 221,
+     "lastNodeId": 85,
+     "lastLinkId": 222,
      "lastRerouteId": 0
     },
     "revision": 0,
@@ -2831,7 +2831,7 @@
         "name": "MODEL",
         "type": "MODEL",
         "links": [
-         63
+         222
         ]
        }
       ],
@@ -2954,7 +2954,7 @@
        "ver": "0.45.0"
       },
       "widgets_values": [
-       "vae/MiniMax-H3-video_vae_fp16.safetensors"
+       "vae/minimax_h3_video_vae_int8_convrot.safetensors"
       ]
      },
      {
@@ -3000,6 +3000,46 @@
       },
       "widgets_values": [
        "minimax-h3/minimax_h3_audio_vae_fp32.safetensors"
+      ]
+     },
+     {
+      "id": 85,
+      "type": "ModelAttentionBackend",
+      "pos": [
+       0,
+       648
+      ],
+      "size": [
+       440,
+       82
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [
+       {
+        "localized_name": "model",
+        "name": "model",
+        "type": "MODEL",
+        "link": 222
+       }
+      ],
+      "outputs": [
+       {
+        "localized_name": "model",
+        "name": "model",
+        "type": "MODEL",
+        "links": [
+         63
+        ]
+       }
+      ],
+      "title": "Attention backend (draft and refine)",
+      "properties": {
+       "Node name for S&R": "ModelAttentionBackend"
+      },
+      "widgets_values": [
+       "comfy kitchen attention"
       ]
      }
     ],
@@ -3063,7 +3103,7 @@
      },
      {
       "id": 63,
-      "origin_id": 2,
+      "origin_id": 85,
       "origin_slot": 0,
       "target_id": -20,
       "target_slot": 0,
@@ -3092,6 +3132,14 @@
       "target_id": -20,
       "target_slot": 3,
       "type": "VAE"
+     },
+     {
+      "id": 222,
+      "origin_id": 2,
+      "origin_slot": 0,
+      "target_id": 85,
+      "target_slot": 0,
+      "type": "MODEL"
      }
     ],
     "extra": {}
