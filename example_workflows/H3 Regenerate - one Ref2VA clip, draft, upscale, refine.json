@@ -3036,7 +3036,9 @@
       ],
       "title": "Attention backend (draft and refine)",
       "properties": {
-       "Node name for S&R": "ModelAttentionBackend"
+       "Node name for S&R": "ModelAttentionBackend",
+       "cnr_id": "comfy-core",
+       "ver": "0.45.0"
       },
       "widgets_values": [
        "comfy kitchen attention"
